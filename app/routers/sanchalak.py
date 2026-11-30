@@ -1,7 +1,7 @@
 from __future__ import annotations
 import base64
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, Request
@@ -456,6 +456,64 @@ def face_scan_submit(
                 ),
             )
 
+    # 12-Hour Cooldown Verification: A child marked present cannot be scanned again within 12 hours
+    cooldown_limit = ist_now() - timedelta(hours=12)
+    recent_att = (
+        db.query(Attendance)
+        .filter(
+            Attendance.child_id == child.id,
+            Attendance.status == "present",
+            Attendance.scanned_at >= cooldown_limit,
+        )
+        .order_by(Attendance.scanned_at.desc())
+        .first()
+    )
+    if recent_att:
+        now = ist_now()
+        next_allowed = recent_att.scanned_at + timedelta(hours=12)
+        remaining = next_allowed - now
+        hours_left = max(0, int(remaining.total_seconds() // 3600))
+        mins_left = max(0, int((remaining.total_seconds() % 3600) // 60))
+        remaining_str = f"{hours_left}h {mins_left}m" if hours_left > 0 else f"{mins_left}m"
+        next_time_str = next_allowed.strftime("%I:%M %p")
+        scanned_time_str = recent_att.scanned_at.strftime("%I:%M %p")
+        cooldown_msg = f"{child.name} is already marked present! 12-hour cooldown active. Next scan allowed in {remaining_str} (at {next_time_str})."
+
+        if is_ajax:
+            return JSONResponse({
+                "success": False,
+                "is_match": True,
+                "cooldown_active": True,
+                "confidence": match_result["confidence"],
+                "child": {
+                    "id": child.id,
+                    "name": child.name,
+                    "child_code": child.child_code,
+                    "face_photo": child.face_photo,
+                },
+                "live_photo": live_photo_name,
+                "last_scanned_at": scanned_time_str,
+                "next_scan_time": next_time_str,
+                "remaining_time": remaining_str,
+                "message": cooldown_msg,
+            })
+        return templates.TemplateResponse(
+            "sanchalak/face_fail.html",
+            _ctx(
+                request,
+                user,
+                active="face_scan",
+                child=child,
+                live_photo=live_photo_name,
+                confidence=match_result["confidence"],
+                cooldown_active=True,
+                last_scanned_at=scanned_time_str,
+                next_scan_time=next_time_str,
+                remaining_time=remaining_str,
+                message=cooldown_msg,
+            ),
+        )
+
     # If MATCHED -> Mark attendance as PRESENT
     if event:
         existing = (
@@ -577,6 +635,21 @@ def manual_attendance_submit(
     child = db.get(Child, child_id)
     if not child or child.bal_mandal_id != user.bal_mandal_id:
         return RedirectResponse("/sanchalak/face-scan", status_code=303)
+
+    # 12-Hour Cooldown Verification
+    cooldown_limit = ist_now() - timedelta(hours=12)
+    recent_att = (
+        db.query(Attendance)
+        .filter(
+            Attendance.child_id == child.id,
+            Attendance.status == "present",
+            Attendance.scanned_at >= cooldown_limit,
+        )
+        .order_by(Attendance.scanned_at.desc())
+        .first()
+    )
+    if recent_att:
+        return RedirectResponse(f"/sanchalak/face-scan/result/{recent_att.id}?cooldown=1", status_code=303)
 
     existing = (
         db.query(Attendance)
@@ -1316,13 +1389,16 @@ def event_complete(
     next_url: str = Form("/sanchalak/dashboard"),
 ):
     evt = db.get(Event, event_id)
+    redirect_to = next_url if next_url and next_url.startswith("/") else "/sanchalak/dashboard"
+    sep = "&" if "?" in redirect_to else "?"
     if evt:
+        # Strictly enforce: Only the person who added this event can mark it as completed
+        if evt.created_by_id != user.id:
+            return RedirectResponse(f"{redirect_to}{sep}error=unauthorized_event_completion", status_code=303)
         evt.is_completed = True
         evt.completed_at = ist_now()
         evt.completed_by_id = user.id
         db.commit()
-    redirect_to = next_url if next_url and next_url.startswith("/") else "/sanchalak/dashboard"
-    sep = "&" if "?" in redirect_to else "?"
     return RedirectResponse(f"{redirect_to}{sep}event_completed=1", status_code=303)
 
 
@@ -1335,12 +1411,15 @@ def event_uncomplete(
     next_url: str = Form("/sanchalak/dashboard"),
 ):
     evt = db.get(Event, event_id)
+    redirect_to = next_url if next_url and next_url.startswith("/") else "/sanchalak/dashboard"
+    sep = "&" if "?" in redirect_to else "?"
     if evt:
+        # Strictly enforce: Only the person who added this event can reopen it
+        if evt.created_by_id != user.id:
+            return RedirectResponse(f"{redirect_to}{sep}error=unauthorized_event_completion", status_code=303)
         evt.is_completed = False
         evt.completed_at = None
         db.commit()
-    redirect_to = next_url if next_url and next_url.startswith("/") else "/sanchalak/dashboard"
-    sep = "&" if "?" in redirect_to else "?"
     return RedirectResponse(f"{redirect_to}{sep}event_reopened=1", status_code=303)
 
 
@@ -1391,6 +1470,7 @@ async def event_attendance_submit(
             if existing:
                 existing.status = "present"
                 existing.marked_by = user.id
+                existing.scanned_at = ist_now()
             else:
                 att = Attendance(
                     child_id=child.id,
@@ -1402,6 +1482,7 @@ async def event_attendance_submit(
                     status="present",
                     event_id=evt.id,
                     marked_by=user.id,
+                    scanned_at=ist_now(),
                 )
                 db.add(att)
         else:

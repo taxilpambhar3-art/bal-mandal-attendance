@@ -1603,13 +1603,16 @@ def event_complete(
     next_url: str = Form("/super-admin/dashboard"),
 ):
     evt = db.get(Event, event_id)
+    redirect_to = next_url if next_url and next_url.startswith("/") else "/super-admin/dashboard"
+    sep = "&" if "?" in redirect_to else "?"
     if evt:
+        # Strictly enforce: Only the person who added this event can mark it as completed
+        if evt.created_by_id != user.id:
+            return RedirectResponse(f"{redirect_to}{sep}error=unauthorized_event_completion", status_code=303)
         evt.is_completed = True
         evt.completed_at = ist_now()
         evt.completed_by_id = user.id
         db.commit()
-    redirect_to = next_url if next_url and next_url.startswith("/") else "/super-admin/dashboard"
-    sep = "&" if "?" in redirect_to else "?"
     return RedirectResponse(f"{redirect_to}{sep}event_completed=1", status_code=303)
 
 
@@ -1622,12 +1625,15 @@ def event_uncomplete(
     next_url: str = Form("/super-admin/dashboard"),
 ):
     evt = db.get(Event, event_id)
+    redirect_to = next_url if next_url and next_url.startswith("/") else "/super-admin/dashboard"
+    sep = "&" if "?" in redirect_to else "?"
     if evt:
+        # Strictly enforce: Only the person who added this event can reopen it
+        if evt.created_by_id != user.id:
+            return RedirectResponse(f"{redirect_to}{sep}error=unauthorized_event_completion", status_code=303)
         evt.is_completed = False
         evt.completed_at = None
         db.commit()
-    redirect_to = next_url if next_url and next_url.startswith("/") else "/super-admin/dashboard"
-    sep = "&" if "?" in redirect_to else "?"
     return RedirectResponse(f"{redirect_to}{sep}event_reopened=1", status_code=303)
 
 

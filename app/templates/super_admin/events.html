@@ -134,20 +134,28 @@
               <a href="/super-admin/events/{{ evt.id }}/attendance" class="btn btn-outline-primary btn-sm py-1 px-2" title="View Event Attendance Report">
                 <i class="bi bi-bar-chart-fill"></i>
               </a>
-              {% if evt.is_completed %}
-              <form method="post" action="/super-admin/events/{{ evt.id }}/uncomplete" class="d-inline">
-                <input type="hidden" name="next_url" value="/super-admin/events">
-                <button type="submit" class="btn btn-success btn-sm py-1 px-2" title="Completed (Click to Reopen)">
-                  <i class="bi bi-check-circle-fill"></i>
-                </button>
-              </form>
+              {% if evt.created_by_id == user.id %}
+                {% if evt.is_completed %}
+                <form method="post" action="/super-admin/events/{{ evt.id }}/uncomplete" class="d-inline">
+                  <input type="hidden" name="next_url" value="/super-admin/events">
+                  <button type="submit" class="btn btn-success btn-sm py-1 px-2" title="Completed (Click to Reopen)">
+                    <i class="bi bi-check-circle-fill"></i>
+                  </button>
+                </form>
+                {% else %}
+                <form method="post" action="/super-admin/events/{{ evt.id }}/complete" onsubmit="return confirm('Mark this event as completed?');" class="d-inline">
+                  <input type="hidden" name="next_url" value="/super-admin/events">
+                  <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Mark Completed">
+                    <i class="bi bi-check-circle"></i>
+                  </button>
+                </form>
+                {% endif %}
               {% else %}
-              <form method="post" action="/super-admin/events/{{ evt.id }}/complete" onsubmit="return confirm('Mark this event as completed?');" class="d-inline">
-                <input type="hidden" name="next_url" value="/super-admin/events">
-                <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Mark Completed">
-                  <i class="bi bi-check-circle"></i>
-                </button>
-              </form>
+                {% if evt.is_completed %}
+                <span class="badge bg-success-subtle text-success py-1 px-2 border" title="Event Completed by Creator">
+                  <i class="bi bi-check-circle-fill"></i>
+                </span>
+                {% endif %}
               {% endif %}
               <form method="post" action="/super-admin/events/{{ evt.id }}/delete" onsubmit="return confirm('Delete this event?');" class="d-inline">
                 <input type="hidden" name="next_url" value="/super-admin/events">

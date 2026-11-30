@@ -110,20 +110,28 @@
                  style="{{ '' if ws.can_record else 'display:none;' }}">
                 <i class="bi bi-camera-video-fill me-1"></i>Face Scan
               </a>
-              {% if evt.is_completed %}
-              <form method="post" action="/sanchalak/events/{{ evt.id }}/uncomplete" class="d-inline">
-                <input type="hidden" name="next_url" value="/sanchalak/events">
-                <button type="submit" class="btn btn-success btn-sm py-1 px-2" title="Completed (Click to Reopen)">
-                  <i class="bi bi-check-circle-fill"></i>
-                </button>
-              </form>
+              {% if evt.created_by_id == user.id %}
+                {% if evt.is_completed %}
+                <form method="post" action="/sanchalak/events/{{ evt.id }}/uncomplete" class="d-inline">
+                  <input type="hidden" name="next_url" value="/sanchalak/events">
+                  <button type="submit" class="btn btn-success btn-sm py-1 px-2" title="Completed (Click to Reopen)">
+                    <i class="bi bi-check-circle-fill"></i>
+                  </button>
+                </form>
+                {% else %}
+                <form method="post" action="/sanchalak/events/{{ evt.id }}/complete" onsubmit="return confirm('Mark this event as completed?');" class="d-inline">
+                  <input type="hidden" name="next_url" value="/sanchalak/events">
+                  <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Mark Completed">
+                    <i class="bi bi-check-circle"></i>
+                  </button>
+                </form>
+                {% endif %}
               {% else %}
-              <form method="post" action="/sanchalak/events/{{ evt.id }}/complete" onsubmit="return confirm('Mark this event as completed?');" class="d-inline">
-                <input type="hidden" name="next_url" value="/sanchalak/events">
-                <button type="submit" class="btn btn-outline-success btn-sm py-1 px-2" title="Mark Completed">
-                  <i class="bi bi-check-circle"></i>
-                </button>
-              </form>
+                {% if evt.is_completed %}
+                <span class="badge bg-success-subtle text-success py-1 px-2 border" title="Event Completed by Creator">
+                  <i class="bi bi-check-circle-fill"></i>
+                </span>
+                {% endif %}
               {% endif %}
               {% if evt.created_by_id == user.id or evt.bal_mandal_id == user.bal_mandal_id %}
               <form method="post" action="/sanchalak/events/{{ evt.id }}/delete" onsubmit="return confirm('Delete this event?');" class="d-inline">

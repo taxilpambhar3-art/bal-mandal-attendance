@@ -252,10 +252,10 @@
 
         <!-- In-Camera Mismatch / Fail Overlay -->
         <div id="kioskFailOverlay" class="position-absolute" style="inset:0; background:rgba(15,23,42,0.92); backdrop-filter:blur(8px); display:none; flex-direction:column; justify-content:center; align-items:center; z-index:20; padding:20px; text-align:center;">
-          <div class="rounded-circle d-flex align-items-center justify-content-center bg-danger text-white mb-2 shadow" style="width:52px;height:52px;">
-            <i class="bi bi-x-lg fs-2"></i>
+          <div id="kioskFailIconWrap" class="rounded-circle d-flex align-items-center justify-content-center bg-danger text-white mb-2 shadow" style="width:52px;height:52px;">
+            <i id="kioskFailIcon" class="bi bi-x-lg fs-2"></i>
           </div>
-          <h5 class="fw-bold text-danger mb-1">Attendance Failed (Face Mismatch)</h5>
+          <h5 id="kioskFailTitle" class="fw-bold text-danger mb-1">Attendance Failed (Face Mismatch)</h5>
           <p class="text-white-50 small mb-2" id="kioskFailMsg">Face does not match</p>
           <span class="badge bg-danger mb-3 px-3 py-1" id="kioskFailScore">35% Mismatch</span>
           
@@ -1041,13 +1041,53 @@ async function captureAndVerify() {
 
 let failTimer = null;
 function showKioskFail(data) {
+  isProcessing = true;
   playChime(false);
-  document.getElementById('kioskFailMsg').innerText = data.message || 'Face not recognized';
-  document.getElementById('kioskFailScore').innerText = (data.confidence || 0) + '% Match (Mismatch)';
+
+  const iconWrap = document.getElementById('kioskFailIconWrap');
+  const icon = document.getElementById('kioskFailIcon');
+  const title = document.getElementById('kioskFailTitle');
+  const scoreBadge = document.getElementById('kioskFailScore');
+
+  if (data && data.cooldown_active) {
+    if (iconWrap) {
+      iconWrap.className = 'rounded-circle d-flex align-items-center justify-content-center bg-warning text-dark mb-2 shadow';
+    }
+    if (icon) {
+      icon.className = 'bi bi-clock-history fs-2';
+    }
+    if (title) {
+      title.className = 'fw-bold text-warning mb-1';
+      title.innerText = 'Attendance Cooldown (12 Hours)';
+    }
+    if (scoreBadge) {
+      scoreBadge.className = 'badge bg-warning text-dark mb-3 px-3 py-1';
+      scoreBadge.innerHTML = '<i class="bi bi-shield-check me-1"></i>Face Verified · Cooldown: ' + (data.remaining_time || '12h') + ' left';
+    }
+  } else {
+    if (iconWrap) {
+      iconWrap.className = 'rounded-circle d-flex align-items-center justify-content-center bg-danger text-white mb-2 shadow';
+    }
+    if (icon) {
+      icon.className = 'bi bi-x-lg fs-2';
+    }
+    if (title) {
+      title.className = 'fw-bold text-danger mb-1';
+      title.innerText = 'Attendance Failed (Face Mismatch)';
+    }
+    if (scoreBadge) {
+      scoreBadge.className = 'badge bg-danger mb-3 px-3 py-1';
+      scoreBadge.innerText = (data.confidence || 0) + '% Match (Mismatch)';
+    }
+  }
+
+  document.getElementById('kioskFailMsg').innerText = (data && data.message) || 'Face not recognized';
   kioskFailOverlay.style.display = 'flex';
 
-  let failRemaining = 3;
+  let failRemaining = (data && data.cooldown_active) ? 4 : 3;
   const failSecEl = document.getElementById('failCountdownSec');
+  if (failSecEl) failSecEl.innerText = failRemaining + 's';
+
   if (failTimer) clearInterval(failTimer);
   failTimer = setInterval(() => {
     failRemaining--;

@@ -3,12 +3,16 @@
 {% block sidenav %}{% include "sanchalak/_nav.html" %}{% endblock %}
 {% block content %}
 <div class="d-flex align-items-center gap-2 mb-3">
-  <div class="rounded-circle d-flex align-items-center justify-content-center bg-danger text-white shadow-sm" style="width:40px;height:40px;">
-    <i class="bi bi-x-lg fs-5"></i>
+  <div class="rounded-circle d-flex align-items-center justify-content-center {% if cooldown_active %}bg-warning text-dark{% else %}bg-danger text-white{% endif %} shadow-sm" style="width:40px;height:40px;">
+    <i class="bi {% if cooldown_active %}bi-clock-history{% else %}bi-x-lg{% endif %} fs-5"></i>
   </div>
   <div>
-    <h6 class="fw-bold mb-0 text-danger">Attendance Failed — Face Mismatch</h6>
-    <small class="text-muted">Scanned face does not match enrolled photo · Attendance Not Marked</small>
+    <h6 class="fw-bold mb-0 {% if cooldown_active %}text-warning{% else %}text-danger{% endif %}">
+      {% if cooldown_active %}Attendance Cooldown Active (12 Hours){% else %}Attendance Failed — Face Mismatch{% endif %}
+    </h6>
+    <small class="text-muted">
+      {% if cooldown_active %}Child already marked present within 12 hours · Scan Locked{% else %}Scanned face does not match enrolled photo · Attendance Not Marked{% endif %}
+    </small>
   </div>
 </div>
 
@@ -57,11 +61,17 @@
         </div>
       </div>
 
-      <!-- Mismatch Warning Banner -->
-      <div class="alert alert-danger mt-3 mb-0 d-flex align-items-start gap-2">
-        <i class="bi bi-exclamation-triangle-fill fs-5 mt-1 flex-none"></i>
+      <!-- Warning Banner -->
+      <div class="alert {% if cooldown_active %}alert-warning{% else %}alert-danger{% endif %} mt-3 mb-0 d-flex align-items-start gap-2">
+        <i class="bi {% if cooldown_active %}bi-clock-history text-warning{% else %}bi-exclamation-triangle-fill{% endif %} fs-5 mt-1 flex-none"></i>
         <div>
-          <b class="d-block">Result: {{ message or 'Face Mismatch!' }}</b>
+          <b class="d-block">{{ message or 'Face Mismatch!' }}</b>
+          {% if cooldown_active %}
+          <div class="small mt-1">
+            Status: <span class="badge bg-warning text-dark">Already Marked Present</span>
+            <span class="text-muted ms-1">Next scan allowed after: <b>{{ next_scan_time }}</b> (in {{ remaining_time }})</span>
+          </div>
+          {% else %}
           <div class="small mt-1">
             Similarity Score: <span class="badge bg-danger">{{ confidence }}%</span> 
             <span class="text-muted ms-1">(Minimum 60% match required for attendance)</span>
@@ -69,6 +79,7 @@
           <div class="small text-danger-emphasis mt-1">
             The scanned face does not match the enrolled photo. Attendance was not marked.
           </div>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -122,6 +133,7 @@
         </a>
         
         {% if child %}
+        {% if not cooldown_active %}
         <form method="post" action="/sanchalak/manual-attendance">
           <input type="hidden" name="child_id" value="{{ child.id }}">
           <input type="hidden" name="live_photo" value="{{ live_photo or '' }}">
@@ -129,6 +141,11 @@
             <i class="bi bi-check-circle me-1"></i>Manual Override (Mark Present)
           </button>
         </form>
+        {% else %}
+        <div class="text-center p-2 rounded-2 bg-light border text-muted small">
+          <i class="bi bi-shield-lock me-1"></i>Manual override unavailable during 12-hour cooldown
+        </div>
+        {% endif %}
         {% endif %}
 
         <a href="/sanchalak/children" class="btn btn-outline-primary btn-sm">

@@ -21,13 +21,17 @@
     <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fw-bold fs-6">
       <i class="bi bi-check-circle-fill me-1"></i>Event Completed
     </span>
-    {% else %}
+    {% elif event.created_by_id == user.id %}
     <form method="post" action="/branch-admin/events/{{ event.id }}/complete" onsubmit="return confirm('Mark this event as completed?');">
       <input type="hidden" name="next_url" value="/branch-admin/events/{{ event.id }}/attendance?mandal_id={{ selected_mandal }}">
       <button type="submit" class="btn btn-success btn-sm fw-bold shadow-sm px-3 py-2">
         <i class="bi bi-check-all me-1"></i>Mark Event as Completed
       </button>
     </form>
+    {% else %}
+    <span class="badge bg-light text-muted border px-3 py-2 small" title="Only the event creator can complete this event">
+      <i class="bi bi-lock-fill me-1"></i>Scheduled by {{ event.creator.full_name if event.creator else 'Admin' }}
+    </span>
     {% endif %}
   </div>
 </div>

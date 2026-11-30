@@ -114,6 +114,31 @@
 
     <!-- Content Area (Optimized for Mobile & Desktop) -->
     <div class="col-12 col-md-9 col-lg-10 content-wrap">
+      {% if request.query_params.get('error') == 'unauthorized_event_completion' %}
+      <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3 d-flex align-items-center" role="alert">
+        <i class="bi bi-shield-lock-fill fs-5 me-2 flex-shrink-0"></i>
+        <div>
+          <b>Access Denied:</b> Only the person who created this event is authorized to mark it as completed or reopen it.
+        </div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% elif request.query_params.get('event_completed') %}
+      <div class="alert alert-success alert-dismissible fade show shadow-sm mb-3 d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill fs-5 me-2 flex-shrink-0"></i>
+        <div>
+          <b>Event Completed:</b> The event has been successfully marked as completed.
+        </div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% elif request.query_params.get('event_reopened') %}
+      <div class="alert alert-info alert-dismissible fade show shadow-sm mb-3 d-flex align-items-center" role="alert">
+        <i class="bi bi-arrow-counterclockwise fs-5 me-2 flex-shrink-0"></i>
+        <div>
+          <b>Event Reopened:</b> The event has been reopened for attendance.
+        </div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </div>
   </div>
