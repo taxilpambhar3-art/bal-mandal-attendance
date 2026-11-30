@@ -22,7 +22,10 @@ from .weeks import current_week_info, format_dt, gujarati_month, ist_today, week
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE_DIR / "static" / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 AVATAR_PLACEHOLDER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
   <defs>
@@ -58,7 +61,10 @@ def serve_upload(filename: str):
             sp = db_session.query(StoredPhoto).filter(StoredPhoto.filename == safe_name).first()
             if sp and sp.data_b64:
                 img_data = base64.b64decode(sp.data_b64)
-                target.write_bytes(img_data)
+                try:
+                    target.write_bytes(img_data)
+                except OSError:
+                    pass
                 return Response(content=img_data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
     except Exception as e:
         print(f"StoredPhoto retrieval warning: {e}")

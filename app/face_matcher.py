@@ -31,11 +31,18 @@ def _load_image(img_input: str | Path | Image.Image) -> Optional[Image.Image]:
                     from .database import SessionLocal
                     from .models import StoredPhoto
                     import base64
+                    import io
                     with SessionLocal() as db_session:
                         sp = db_session.query(StoredPhoto).filter(StoredPhoto.filename == p.name).first()
                         if sp and sp.data_b64:
-                            p.parent.mkdir(parents=True, exist_ok=True)
-                            p.write_bytes(base64.b64decode(sp.data_b64))
+                            img_bytes = base64.b64decode(sp.data_b64)
+                            try:
+                                p.parent.mkdir(parents=True, exist_ok=True)
+                                p.write_bytes(img_bytes)
+                            except OSError:
+                                pass
+                            with Image.open(io.BytesIO(img_bytes)) as img:
+                                return img.convert("RGB")
                 except Exception as e:
                     print(f"Error restoring photo in matcher: {e}")
 

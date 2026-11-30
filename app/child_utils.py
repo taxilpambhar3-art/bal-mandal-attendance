@@ -173,7 +173,10 @@ def validate_child_form_data(
 
 
 UPLOAD_DIR = Path(__file__).resolve().parent / "static" / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    pass
 
 
 def save_normalized_face_photo(data_url: str, prefix: str = "scan") -> str | None:
@@ -220,7 +223,10 @@ def save_normalized_face_photo(data_url: str, prefix: str = "scan") -> str | Non
             buf = io.BytesIO()
             pil_img.save(buf, format="JPEG", quality=90, optimize=True)
             raw_bytes = buf.getvalue()
-            out_path.write_bytes(raw_bytes)
+            try:
+                out_path.write_bytes(raw_bytes)
+            except OSError:
+                pass
 
             # Persist to database so photos survive cloud container redeployments
             try:

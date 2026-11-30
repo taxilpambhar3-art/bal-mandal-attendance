@@ -1,16 +1,32 @@
 from __future__ import annotations
+import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
-DATA_DIR.mkdir(exist_ok=True)
-UPLOAD_DIR = BASE_DIR / "app" / "static" / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-import os
+# Handle read-only filesystems (e.g. Vercel Serverless / AWS Lambda)
+is_serverless = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+if is_serverless:
+    DATA_DIR = Path("/tmp/data")
+    UPLOAD_DIR = Path("/tmp/uploads")
+else:
+    DATA_DIR = BASE_DIR / "data"
+    UPLOAD_DIR = BASE_DIR / "app" / "static" / "uploads"
+
+try:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    DATA_DIR = Path("/tmp/data")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+try:
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    UPLOAD_DIR = Path("/tmp/uploads")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 raw_db_url = os.environ.get("DATABASE_URL")
 
