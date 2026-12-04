@@ -54,12 +54,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
         with:
-          tag_name: v1.0.0-apk
-          name: "Bal Mandal Attendance App (v1.0.0 APK)"
+          tag_name: v1.0.1-apk
+          name: "Bal Mandal Attendance App (v1.0.1 APK)"
           body: |
-            ### 📱 Bal Mandal Attendance Portal — Official Android APK
+            ### 📱 Bal Mandal Attendance Portal — Official Android APK (Railway Edition)
             
-            Standalone Android `.apk` package for the Bal Mandal Attendance Portal.
+            Standalone Android `.apk` package pointing to the live Railway deployment (`https://web-production-5d74f78e.up.railway.app/`).
             
             - **Biometric Face Recognition Supported** (Camera access granted)
             - **Native Full-Screen** Android experience

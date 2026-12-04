@@ -8,9 +8,12 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -25,7 +28,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String APP_URL = "https://bal-mandal-attendance-yf7p.onrender.com/";
+    private static final String APP_URL = "https://web-production-5d74f78e.up.railway.app/";
     private static final int CAMERA_PERMISSION_CODE = 101;
     private static final int FILE_CHOOSER_CODE = 102;
 
@@ -57,6 +60,10 @@ public class MainActivity extends AppCompatActivity {
         webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
         webSettings.setUserAgentString(webSettings.getUserAgentString() + " BalMandalApp/1.0");
 
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
         swipeRefresh.setColorSchemeResources(R.color.brand_crimson, R.color.brand_amber);
         swipeRefresh.setOnRefreshListener(() -> webView.reload());
 
@@ -85,6 +92,23 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 progressBar.setVisibility(View.GONE);
                 swipeRefresh.setRefreshing(false);
+                CookieManager.getInstance().flush();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request.isForMainFrame()) {
+                    progressBar.setVisibility(View.GONE);
+                    swipeRefresh.setRefreshing(false);
+                    String html = "<html><body style='font-family:sans-serif;text-align:center;padding:48px 20px;background:#f8fafc;color:#1e293b;'>"
+                            + "<h2 style='color:#ac2b31;'>Unable to Connect</h2>"
+                            + "<p style='color:#64748b;'>Please check your internet connection and try again.</p>"
+                            + "<button onclick=\"window.location.href='" + APP_URL + "'\" "
+                            + "style='background:#ac2b31;color:#fff;border:none;padding:12px 24px;border-radius:8px;font-size:16px;font-weight:bold;'>"
+                            + "Retry Connection</button></body></html>";
+                    view.loadDataWithBaseURL(APP_URL, html, "text/html", "UTF-8", null);
+                }
             }
         });
 
@@ -179,6 +203,12 @@ public class MainActivity extends AppCompatActivity {
                 uploadMessage = null;
             }
         }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
     }
 
     @Override
