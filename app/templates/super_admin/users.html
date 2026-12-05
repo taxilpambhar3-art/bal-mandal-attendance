@@ -1,5 +1,5 @@
 {% extends "partials/shell.html" %}
-{% block title %}Admin Panel — Super Admin, Branch Admin & Sanchalak{% endblock %}
+{% block title %}Users — Bal Mandal{% endblock %}
 {% block sidenav %}{% include "super_admin/_nav.html" %}{% endblock %}
 {% block content %}
 
@@ -7,17 +7,23 @@
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
   <div>
     <h5 class="fw-bold mb-1">
-      <i class="bi bi-shield-lock-fill text-danger me-2"></i>Admin Panel (Statewide Staff & Administrators)
+      <i class="bi bi-people-fill text-danger me-2"></i>Users
     </h5>
-    <small class="text-muted">Unified administrative directory and access control for Super Admins, Branch Admins, and Bal Mandal Sanchalaks</small>
+    <small class="text-muted">Manage Super Admins, Branch Admins, Bal Mandal Sanchalaks, Login IDs & Passwords</small>
   </div>
   <div class="d-flex align-items-center gap-2 flex-wrap">
     <button type="button" class="btn btn-success btn-sm fw-bold shadow-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#addUserModal">
-      <i class="bi bi-person-plus-fill me-1"></i>Add Admin / Staff
+      <i class="bi bi-person-plus-fill me-1"></i>Add User
     </button>
-    <a href="/super-admin/credentials" class="btn btn-outline-warning btn-sm text-dark bg-white border fw-semibold shadow-sm px-3 py-2">
-      <i class="bi bi-key-fill text-warning me-1"></i>Login Credentials Directory
-    </a>
+    <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm" onclick="toggleAllPasswords()" id="toggleAllBtn">
+      <i class="bi bi-eye-fill me-1 text-warning" id="toggleAllIcon"></i><span id="toggleAllText">Show All Passwords</span>
+    </button>
+    <button type="button" class="btn btn-outline-primary btn-sm fw-semibold shadow-sm" onclick="copyAllCredentials()">
+      <i class="bi bi-clipboard-check me-1"></i>Copy All
+    </button>
+    <button type="button" class="btn btn-outline-dark btn-sm fw-semibold shadow-sm" onclick="window.print()">
+      <i class="bi bi-printer me-1"></i>Print
+    </button>
   </div>
 </div>
 
@@ -44,6 +50,12 @@
 <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-3 py-2 px-3 shadow-sm rounded-3" role="alert">
   <i class="bi bi-check-circle-fill fs-5 text-success"></i>
   <div><strong>Password Reset!</strong> Password was updated successfully.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif msg == 'error_not_found' %}
+<div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 mb-3 py-2 px-3 shadow-sm rounded-3" role="alert">
+  <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+  <div><strong>Error!</strong> User account not found.</div>
   <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 {% endif %}
@@ -105,18 +117,25 @@
 
 <!-- Filters Bar -->
 <div class="panel py-3 px-3 mb-4 rounded-3 border bg-white shadow-sm">
-  <form method="get" action="/super-admin/users" class="row g-2 align-items-center">
+  <form method="get" action="/super-admin/users" class="row g-2 align-items-end">
     <div class="col-md-3">
-      <label class="form-label small fw-bold text-secondary mb-1">Filter by Role:</label>
+      <label class="form-label small fw-bold text-secondary mb-1">Search (Name / User ID / Phone):</label>
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" name="q" class="form-control" placeholder="Search user..." value="{{ q or '' }}">
+      </div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-bold text-secondary mb-1">Role:</label>
       <select name="role" class="form-select form-select-sm" onchange="this.form.submit()">
-        <option value="">All Roles (Super Admins, Branch Admins, Sanchalaks)</option>
-        <option value="super_admin" {% if selected_role == 'super_admin' %}selected{% endif %}>Super Admins Only (Statewide)</option>
-        <option value="branch_admin" {% if selected_role == 'branch_admin' %}selected{% endif %}>Branch Admins Only</option>
-        <option value="sanchalak" {% if selected_role == 'sanchalak' %}selected{% endif %}>Sanchalaks Only</option>
+        <option value="">All Roles</option>
+        <option value="super_admin" {% if selected_role == 'super_admin' %}selected{% endif %}>Super Admins</option>
+        <option value="branch_admin" {% if selected_role == 'branch_admin' %}selected{% endif %}>Branch Admins</option>
+        <option value="sanchalak" {% if selected_role == 'sanchalak' %}selected{% endif %}>Sanchalaks</option>
       </select>
     </div>
     <div class="col-md-3">
-      <label class="form-label small fw-bold text-secondary mb-1">Filter by Branch:</label>
+      <label class="form-label small fw-bold text-secondary mb-1">Branch:</label>
       <select name="branch_id" class="form-select form-select-sm" onchange="this.form.submit()">
         <option value="">All Branches</option>
         {% for b in branches %}
@@ -124,8 +143,8 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-3">
-      <label class="form-label small fw-bold text-secondary mb-1">Bal Mandal Filter:</label>
+    <div class="col-md-2">
+      <label class="form-label small fw-bold text-secondary mb-1">Bal Mandal:</label>
       <select name="mandal_id" class="form-select form-select-sm" onchange="this.form.submit()">
         <option value="">All Bal Mandals</option>
         {% for m in mandals %}
@@ -133,11 +152,11 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-3 d-flex align-items-end gap-2">
+    <div class="col-md-2 d-flex gap-2">
       <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-bold">
         <i class="bi bi-funnel-fill me-1"></i>Filter
       </button>
-      {% if selected_role or selected_branch or selected_mandal %}
+      {% if selected_role or selected_branch or selected_mandal or q %}
       <a href="/super-admin/users" class="btn btn-outline-secondary btn-sm" title="Clear Filters">
         <i class="bi bi-x-circle"></i>
       </a>
@@ -149,21 +168,21 @@
 <!-- Users Master Table -->
 <div class="panel p-0 overflow-hidden border rounded-3 bg-white shadow-sm">
   <div class="table-responsive">
-    <table class="table mock table-hover align-middle mb-0">
+    <table class="table mock table-hover align-middle mb-0" id="usersTable">
       <thead class="table-light">
         <tr>
-          <th>Full Name & ID</th>
-          <th>Username</th>
-          <th>Role / Privilege</th>
-          <th>Mobile</th>
-          <th>Assigned Branch</th>
-          <th>Assigned Bal Mandal</th>
+          <th>Full Name & Mobile</th>
+          <th>Role</th>
+          <th>Branch & Bal Mandal</th>
+          <th style="min-width: 165px;">Login User ID</th>
+          <th style="min-width: 195px;">Password</th>
           <th>Status</th>
-          <th class="text-end pe-3">Actions</th>
+          <th class="text-end pe-3" style="min-width: 135px;">Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for u in users %}
+        {% set plain_pwd = u.plain_password or ('admin123' if u.role=='super_admin' else ('branch123' if u.role=='branch_admin' else 'scan123')) %}
         <tr>
           <td>
             <div class="d-flex align-items-center gap-2">
@@ -176,12 +195,13 @@
               </div>
               <div>
                 <b class="text-dark">{{ u.full_name }}</b>
+                {% if u.mobile %}
+                <small class="text-muted d-block" style="font-size:11.5px;"><i class="bi bi-telephone text-secondary me-1"></i>{{ u.mobile }}</small>
+                {% else %}
                 <small class="text-muted d-block font-monospace" style="font-size:11px;">#{{ u.id }}</small>
+                {% endif %}
               </div>
             </div>
-          </td>
-          <td>
-            <span class="badge bg-light text-dark border font-monospace">{{ u.username }}</span>
           </td>
           <td>
             {% if u.role == 'super_admin' %}
@@ -195,36 +215,46 @@
             {% endif %}
           </td>
           <td>
-            {% if u.mobile %}
-            <span class="small"><i class="bi bi-telephone text-secondary me-1"></i>{{ u.mobile }}</span>
-            {% else %}
-            <span class="text-muted">—</span>
-            {% endif %}
-          </td>
-          <td>
             {% if u.role == 'super_admin' %}
             <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold">
               <i class="bi bi-globe me-1"></i>Statewide (All Branches)
             </span>
             {% elif u.branch %}
-            <a href="/super-admin/branches/{{ u.branch.id }}/summary" class="fw-semibold text-primary text-decoration-none">
+            <a href="/super-admin/branches/{{ u.branch.id }}/summary" class="fw-semibold text-primary text-decoration-none d-block">
               <i class="bi bi-building me-1"></i>{{ u.branch.name }}
             </a>
-            <small class="text-muted d-block" style="font-size:11px;">{{ u.branch.city }}</small>
+            <small class="text-muted" style="font-size:11px;">{{ u.branch.city }}</small>
             {% else %}
             <span class="text-muted">—</span>
+            {% endif %}
+            {% if u.bal_mandal %}
+            <div class="mt-1">
+              <span class="badge bg-light text-dark border" style="font-size:10.5px;">
+                <i class="bi bi-diagram-3 text-success me-1"></i>{{ u.bal_mandal.name }}
+              </span>
+            </div>
             {% endif %}
           </td>
           <td>
-            {% if u.role == 'super_admin' %}
-            <span class="badge bg-light text-muted border">Statewide Access</span>
-            {% elif u.bal_mandal %}
-            <span class="badge bg-light text-dark border">
-              <i class="bi bi-diagram-3 text-success me-1"></i>{{ u.bal_mandal.name }}
-            </span>
-            {% else %}
-            <span class="text-muted">—</span>
-            {% endif %}
+            <div class="d-inline-flex align-items-center gap-1 bg-light border rounded px-2 py-1">
+              <i class="bi bi-person-fill text-secondary"></i>
+              <code class="fw-bold text-dark user-id-val">{{ u.username }}</code>
+              <button type="button" class="btn btn-xs btn-link text-secondary p-0 ms-1" title="Copy User ID" onclick="copyText('{{ u.username|replace("'", "\\'") }}', this)">
+                <i class="bi bi-clipboard"></i>
+              </button>
+            </div>
+          </td>
+          <td>
+            <div class="d-inline-flex align-items-center gap-1 bg-light border rounded px-2 py-1">
+              <i class="bi bi-key-fill text-warning"></i>
+              <span class="password-display fw-bold font-monospace" id="pwd-{{ u.id }}" data-real-pwd="{{ plain_pwd }}" data-masked="true">••••••••</span>
+              <button type="button" class="btn btn-xs btn-link text-secondary p-0 ms-1" title="Show/Hide Password" onclick="toggleSinglePassword('{{ u.id }}', this)">
+                <i class="bi bi-eye"></i>
+              </button>
+              <button type="button" class="btn btn-xs btn-link text-secondary p-0 ms-1" title="Copy Password" onclick="copyText('{{ plain_pwd|replace("'", "\\'") }}', this)">
+                <i class="bi bi-clipboard"></i>
+              </button>
+            </div>
           </td>
           <td>
             {% if u.is_active %}
@@ -241,7 +271,7 @@
               </button>
 
               <button type="button" class="btn btn-outline-warning text-dark btn-sm py-1 px-2" title="Reset Password"
-                      onclick="openResetPwdModal({{ u.id }}, '{{ u.full_name|replace("'", "\\'") }}', '{{ u.username|replace("'", "\\'") }}')">
+                      onclick="openResetPwdModal({{ u.id }}, '{{ u.full_name|replace("'", "\\'") }}', '{{ u.username|replace("'", "\\'") }}', '{{ plain_pwd|replace("'", "\\'") }}')">
                 <i class="bi bi-key-fill"></i>
               </button>
 
@@ -259,9 +289,9 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="text-center text-muted py-5">
+          <td colspan="7" class="text-center text-muted py-5">
             <i class="bi bi-people fs-1 d-block mb-2 text-secondary opacity-50"></i>
-            No administrators or sanchalaks found matching the selected filters.
+            No users found matching the selected filters.
           </td>
         </tr>
         {% endfor %}
@@ -444,7 +474,12 @@
           <p class="small text-muted mb-2">Setting new password for <b id="resetPwdUsername" class="text-dark"></b></p>
           <div class="mb-2">
             <label class="form-label fw-bold small text-secondary">New Password</label>
-            <input type="text" name="new_password" class="form-control form-control-sm font-monospace" placeholder="Enter new password" required autofocus>
+            <div class="input-group input-group-sm">
+              <input type="text" name="new_password" id="resetPwdInput" class="form-control font-monospace" placeholder="Enter new password" required autofocus>
+              <button class="btn btn-outline-secondary" type="button" onclick="generateResetPassword()" title="Generate Random Password">
+                <i class="bi bi-arrow-repeat me-1"></i>Generate
+              </button>
+            </div>
           </div>
         </div>
         <div class="modal-footer bg-light rounded-bottom-4 py-2">
@@ -548,12 +583,94 @@ function filterEditUserMandals(branchId) {
   });
 }
 
-function openResetPwdModal(id, fullName, username) {
+let allPasswordsVisible = false;
+
+function toggleSinglePassword(userId, btn) {
+  const el = document.getElementById('pwd-' + userId);
+  const icon = btn.querySelector('i');
+  if (!el) return;
+  if (el.getAttribute('data-masked') === 'true') {
+    el.textContent = el.getAttribute('data-real-pwd');
+    el.setAttribute('data-masked', 'false');
+    if (icon) icon.className = 'bi bi-eye-slash text-primary';
+  } else {
+    el.textContent = '••••••••';
+    el.setAttribute('data-masked', 'true');
+    if (icon) icon.className = 'bi bi-eye';
+  }
+}
+
+function toggleAllPasswords() {
+  allPasswordsVisible = !allPasswordsVisible;
+  document.querySelectorAll('.password-display').forEach(el => {
+    if (allPasswordsVisible) {
+      el.textContent = el.getAttribute('data-real-pwd');
+      el.setAttribute('data-masked', 'false');
+    } else {
+      el.textContent = '••••••••';
+      el.setAttribute('data-masked', 'true');
+    }
+  });
+  const toggleBtnText = document.getElementById('toggleAllText');
+  const toggleIcon = document.getElementById('toggleAllIcon');
+  if (allPasswordsVisible) {
+    if (toggleBtnText) toggleBtnText.textContent = 'Hide All Passwords';
+    if (toggleIcon) toggleIcon.className = 'bi bi-eye-slash-fill me-1 text-primary';
+  } else {
+    if (toggleBtnText) toggleBtnText.textContent = 'Show All Passwords';
+    if (toggleIcon) toggleIcon.className = 'bi bi-eye-fill me-1 text-warning';
+  }
+}
+
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    const icon = btn.querySelector('i');
+    if (!icon) return;
+    const origClass = icon.className;
+    icon.className = 'bi bi-check2 text-success fw-bold';
+    setTimeout(() => { icon.className = origClass; }, 1500);
+  });
+}
+
+function copyAllCredentials() {
+  const rows = document.querySelectorAll('#usersTable tbody tr');
+  let result = '=== Bal Mandal Attendance System - Users & Credentials ===\n\n';
+  rows.forEach(tr => {
+    const nameEl = tr.querySelector('td:nth-child(1) b');
+    const roleEl = tr.querySelector('td:nth-child(2) span');
+    const userEl = tr.querySelector('.user-id-val');
+    const pwdEl = tr.querySelector('.password-display');
+    if (nameEl && userEl && pwdEl) {
+      result += `Name: ${nameEl.textContent.trim()}\n`;
+      result += `Role: ${roleEl ? roleEl.textContent.trim() : '—'}\n`;
+      result += `User ID: ${userEl.textContent.trim()}\n`;
+      result += `Password: ${pwdEl.getAttribute('data-real-pwd')}\n`;
+      result += '------------------------------------\n';
+    }
+  });
+  navigator.clipboard.writeText(result).then(() => {
+    alert('All User IDs and Passwords have been copied to clipboard!');
+  });
+}
+
+function openResetPwdModal(id, fullName, username, currentPwd) {
   const form = document.getElementById('resetPwdForm');
   if (form) form.action = '/super-admin/users/' + id + '/reset-password';
   document.getElementById('resetPwdUsername').innerText = fullName + ' (' + username + ')';
+  const input = document.getElementById('resetPwdInput');
+  if (input) input.value = currentPwd || '';
   const modal = new bootstrap.Modal(document.getElementById('resetPwdModal'));
   modal.show();
+}
+
+function generateResetPassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let pwd = '';
+  for (let i = 0; i < 8; i++) {
+    pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  const input = document.getElementById('resetPwdInput');
+  if (input) input.value = pwd;
 }
 </script>
 

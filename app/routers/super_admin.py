@@ -805,24 +805,31 @@ def users_list(
     role: str | None = None,
     branch_id: str | None = None,
     mandal_id: str | None = None,
+    q: str | None = None,
     msg: str | None = None,
 ):
     b_id = safe_int(branch_id)
     m_id = safe_int(mandal_id)
     role_val = role.strip() if role and role.strip() else None
-    q = (
+    search_q = q.strip() if q and q.strip() else ""
+    query = (
         db.query(User)
         .options(joinedload(User.branch), joinedload(User.bal_mandal))
         .filter(User.role.in_(["super_admin", "branch_admin", "sanchalak"]))
     )
     if role_val and role_val in ["super_admin", "branch_admin", "sanchalak"]:
-        q = q.filter(User.role == role_val)
+        query = query.filter(User.role == role_val)
     if b_id:
-        q = q.filter(User.branch_id == b_id)
+        query = query.filter(User.branch_id == b_id)
     if m_id:
-        q = q.filter(User.bal_mandal_id == m_id)
+        query = query.filter(User.bal_mandal_id == m_id)
+    if search_q:
+        term = f"%{search_q}%"
+        query = query.filter(
+            (User.username.ilike(term)) | (User.full_name.ilike(term)) | (User.mobile.ilike(term))
+        )
 
-    users = q.order_by(
+    users = query.order_by(
         case(
             (User.role == "super_admin", 1),
             (User.role == "branch_admin", 2),
@@ -855,6 +862,7 @@ def users_list(
             selected_role=role_val,
             selected_branch=b_id,
             selected_mandal=m_id,
+            q=search_q,
             msg=msg,
             total_count=total_count,
             super_admin_count=super_admin_count,
@@ -865,69 +873,8 @@ def users_list(
 
 
 @router.get("/credentials")
-def credentials_list(
-    request: Request,
-    user: User = Depends(role_required("super_admin")),
-    db: Session = Depends(get_db),
-    role: str | None = None,
-    branch_id: str | None = None,
-    mandal_id: str | None = None,
-    q: str | None = None,
-    msg: str | None = None,
-):
-    b_id = safe_int(branch_id)
-    m_id = safe_int(mandal_id)
-    role_val = role.strip() if role and role.strip() else None
-
-    query = db.query(User).options(joinedload(User.branch), joinedload(User.bal_mandal))
-    if role_val:
-        query = query.filter(User.role == role_val)
-    if b_id:
-        query = query.filter(User.branch_id == b_id)
-    if m_id:
-        query = query.filter(User.bal_mandal_id == m_id)
-    if q and q.strip():
-        term = f"%{q.strip()}%"
-        query = query.filter(
-            (User.username.ilike(term)) | (User.full_name.ilike(term)) | (User.mobile.ilike(term))
-        )
-
-    all_users = query.all()
-    role_order = {"super_admin": 0, "branch_admin": 1, "sanchalak": 2}
-    all_users.sort(key=lambda u: (role_order.get(u.role, 99), (u.branch.name if u.branch else ""), u.full_name))
-
-    branches = db.query(Branch).order_by(Branch.name).all()
-    mandals = (
-        db.query(BalMandal).filter(BalMandal.branch_id == b_id).order_by(BalMandal.name).all()
-        if b_id
-        else db.query(BalMandal).order_by(BalMandal.name).all()
-    )
-
-    total_count = db.query(User).count()
-    super_admin_count = db.query(User).filter(User.role == "super_admin").count()
-    branch_admin_count = db.query(User).filter(User.role == "branch_admin").count()
-    sanchalak_count = db.query(User).filter(User.role == "sanchalak").count()
-
-    return templates.TemplateResponse(
-        "super_admin/credentials.html",
-        _ctx(
-            request,
-            user,
-            active="credentials",
-            users=all_users,
-            branches=branches,
-            mandals=mandals,
-            selected_role=role_val,
-            selected_branch=b_id,
-            selected_mandal=m_id,
-            q=q or "",
-            msg=msg,
-            total_count=total_count,
-            super_admin_count=super_admin_count,
-            branch_admin_count=branch_admin_count,
-            sanchalak_count=sanchalak_count,
-        ),
-    )
+def credentials_list():
+    return RedirectResponse("/super-admin/users", status_code=303)
 
 
 @router.post("/users/{user_id}/reset-password")
@@ -940,13 +887,13 @@ def reset_user_password(
 ):
     target_user = db.get(User, user_id)
     if not target_user:
-        return RedirectResponse("/super-admin/credentials?msg=error_not_found", status_code=303)
+        return RedirectResponse("/super-admin/users?msg=error_not_found", status_code=303)
     pwd = new_password.strip()
     if pwd:
         target_user.password_hash = hash_password(pwd)
         target_user.plain_password = pwd
         db.commit()
-    return RedirectResponse(f"/super-admin/credentials?msg=pwd_updated", status_code=303)
+    return RedirectResponse("/super-admin/users?msg=pwd_updated", status_code=303)
 
 
 @router.get("/children")
