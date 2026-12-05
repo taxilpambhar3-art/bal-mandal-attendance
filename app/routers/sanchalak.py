@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session, joinedload
 from ..database import UPLOAD_DIR, get_db
 from ..deps import role_required, safe_int
 from ..face_matcher import compare_face_photos
-from ..models import Attendance, BalMandal, Child, Event, User
+from ..models import Attendance, BalMandal, BusRoute, Child, Event, User
+from ..report_utils import compute_multi_month_summary
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today, week_number_for
 from ..child_utils import STANDARDS, parse_dob_strict, promote_standard, validate_child_form_data
 
@@ -729,14 +730,33 @@ def children_list(
     )
 
 
+def _sanchalak_form_options(db: Session, user: User):
+    branch_id = user.bal_mandal.branch_id if user.bal_mandal else None
+    bus_routes = (
+        db.query(BusRoute)
+        .filter(BusRoute.branch_id == branch_id, BusRoute.is_active.is_(True))
+        .order_by(BusRoute.name)
+        .all()
+        if branch_id
+        else []
+    )
+    leaders_q = db.query(User).filter(User.role.in_(["branch_admin", "sanchalak"]), User.is_active.is_(True))
+    if branch_id:
+        leaders_q = leaders_q.filter(User.branch_id == branch_id)
+    leaders = leaders_q.order_by(User.full_name).all()
+    return bus_routes, leaders
+
+
 @router.get("/children/add")
 def child_add_form(
     request: Request,
     user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
 ):
+    bus_routes, leaders = _sanchalak_form_options(db, user)
     return templates.TemplateResponse(
         "sanchalak/child_form.html",
-        _ctx(request, user, active="children", child=None, standards=STANDARDS),
+        _ctx(request, user, active="children", child=None, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders),
     )
 
 
@@ -756,11 +776,14 @@ def child_add(
     position: str = Form("Student"),
     standard: str = Form(""),
     address: str = Form(""),
+    zone: str = Form(""),
+    leader_name: str = Form(""),
     uses_bus: bool = Form(False),
     bus_route: str = Form(""),
     photo_data: str = Form(""),
     face_descriptor: str = Form(""),
 ):
+    bus_routes, leaders = _sanchalak_form_options(db, user)
     form_data = {
         "first_name": first_name,
         "father_name": father_name,
@@ -770,6 +793,8 @@ def child_add(
         "position": position,
         "standard": standard,
         "address": address,
+        "zone": zone,
+        "leader_name": leader_name,
         "mobile_number": mobile_number,
         "uses_bus": uses_bus,
         "bus_route": bus_route,
@@ -795,7 +820,7 @@ def child_add(
     if not is_valid:
         return templates.TemplateResponse(
             "sanchalak/child_form.html",
-            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, error_msg=err),
+            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=err),
         )
 
     # 2. Check unique child code
@@ -803,7 +828,7 @@ def child_add(
     if existing:
         return templates.TemplateResponse(
             "sanchalak/child_form.html",
-            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, error_msg=f"Child ID '{child_code}' is already registered. Please generate a unique ID."),
+            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=f"Child ID '{child_code}' is already registered. Please generate a unique ID."),
         )
 
     fn = first_name.strip()
@@ -825,6 +850,8 @@ def child_add(
         position=position.strip() if position else "Student",
         standard=standard.strip(),
         address=address.strip(),
+        zone=zone.strip(),
+        leader_name=leader_name.strip(),
         guardian_name=fath or None,
         mobile_number=mobile_number.strip(),
         uses_bus=bool(uses_bus),
@@ -850,9 +877,10 @@ def child_edit_form(
     if not child or child.bal_mandal_id != user.bal_mandal_id:
         return RedirectResponse("/sanchalak/children", status_code=303)
 
+    bus_routes, leaders = _sanchalak_form_options(db, user)
     return templates.TemplateResponse(
         "sanchalak/child_form.html",
-        _ctx(request, user, active="children", child=child, standards=STANDARDS),
+        _ctx(request, user, active="children", child=child, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders),
     )
 
 
@@ -872,6 +900,8 @@ def child_edit_submit(
     position: str = Form("Student"),
     standard: str = Form(""),
     address: str = Form(""),
+    zone: str = Form(""),
+    leader_name: str = Form(""),
     uses_bus: bool = Form(False),
     bus_route: str = Form(""),
     photo_data: str = Form(""),
@@ -881,6 +911,7 @@ def child_edit_submit(
     if not child or child.bal_mandal_id != user.bal_mandal_id:
         return RedirectResponse("/sanchalak/children", status_code=303)
 
+    bus_routes, leaders = _sanchalak_form_options(db, user)
     is_valid, err = validate_child_form_data(
         first_name=first_name,
         father_name=father_name,
@@ -898,7 +929,7 @@ def child_edit_submit(
     if not is_valid:
         return templates.TemplateResponse(
             "sanchalak/child_form.html",
-            _ctx(request, user, active="children", child=child, standards=STANDARDS, error_msg=err),
+            _ctx(request, user, active="children", child=child, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=err),
         )
 
     # Check child_code uniqueness against other records
@@ -906,7 +937,7 @@ def child_edit_submit(
     if existing:
         return templates.TemplateResponse(
             "sanchalak/child_form.html",
-            _ctx(request, user, active="children", child=child, standards=STANDARDS, error_msg=f"Child ID '{child_code}' is already assigned to another child."),
+            _ctx(request, user, active="children", child=child, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=f"Child ID '{child_code}' is already assigned to another child."),
         )
 
     fn = first_name.strip()
@@ -925,6 +956,8 @@ def child_edit_submit(
     child.position = position.strip() if position else "Student"
     child.standard = standard.strip()
     child.address = address.strip()
+    child.zone = zone.strip()
+    child.leader_name = leader_name.strip()
     child.guardian_name = fath or None
     child.mobile_number = mobile_number.strip()
     child.uses_bus = bool(uses_bus)
@@ -1073,6 +1106,36 @@ def reports(
             avg=avg,
             week_rows=week_rows,
             week_attendees=week_attendees,
+        ),
+    )
+
+
+@router.get("/reports/summary")
+def reports_summary(
+    request: Request,
+    user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
+    months: str | None = None,
+    q: str | None = None,
+):
+    m_count = safe_int(months) or 3
+    m_count = max(1, min(m_count, 24))
+    bm_ids = [user.bal_mandal_id] if user.bal_mandal_id else []
+    summary = compute_multi_month_summary(db, bm_ids, months=m_count, search_q=q or "")
+    return templates.TemplateResponse(
+        "reports/multi_month_summary.html",
+        _ctx(
+            request,
+            user,
+            active="reports",
+            base_url="/sanchalak/reports/summary",
+            back_url="/sanchalak/reports",
+            branches=[],
+            mandals=[],
+            selected_branch=None,
+            selected_mandal=user.bal_mandal_id,
+            search_q=q or "",
+            **summary,
         ),
     )
 

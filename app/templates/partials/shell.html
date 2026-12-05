@@ -114,6 +114,17 @@
 
     <!-- Content Area (Optimized for Mobile & Desktop) -->
     <div class="col-12 col-md-9 col-lg-10 content-wrap">
+      {% if request.session.get('impersonator_id') %}
+      <div class="alert alert-warning shadow-sm mb-3 py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2 border-warning">
+        <div class="d-flex align-items-center gap-2 small">
+          <i class="bi bi-person-badge-fill fs-5 text-dark"></i>
+          <span>Logged in via Super Admin Quick Switch as <b>{{ user.full_name }}</b> ({{ ROLE_LABEL.get(user.role, user.role) }})</span>
+        </div>
+        <a href="/exit-impersonation" class="btn btn-dark btn-sm fw-bold">
+          <i class="bi bi-arrow-return-left me-1"></i>Return to Super Admin
+        </a>
+      </div>
+      {% endif %}
       {% if request.query_params.get('error') == 'unauthorized_event_completion' %}
       <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3 d-flex align-items-center" role="alert">
         <i class="bi bi-shield-lock-fill fs-5 me-2 flex-shrink-0"></i>
@@ -1021,6 +1032,14 @@ function renderChildDossierModal(c) {
             <b class="text-dark small">${escapeHtml(c.guardian_name)}</b>
           </div>
           <div class="mb-1">
+            <span class="text-muted small">Zone:</span>
+            <b class="text-dark small">${escapeHtml(c.zone || '—')}</b>
+          </div>
+          <div class="mb-1">
+            <span class="text-muted small">Head / Leader:</span>
+            <b class="text-dark small">${escapeHtml(c.leader_name || '—')}</b>
+          </div>
+          <div class="mb-1">
             <span class="text-muted small">Transit:</span>
             <span class="badge ${c.uses_bus ? 'bg-warning-subtle text-warning border' : 'bg-light text-secondary border'}" style="font-size:10px;">
               ${c.uses_bus ? `<i class="bi bi-bus-front-fill me-1"></i>${escapeHtml(c.bus_route || 'Bus')}` : 'Self / Walking'}
@@ -1033,6 +1052,27 @@ function renderChildDossierModal(c) {
         </div>
       </div>
     </div>
+
+    <!-- Last 8 Weeks Attendance -->
+    ${c.last_8_weeks && c.last_8_weeks.weeks ? `
+    <div class="p-3 bg-light rounded-3 border mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
+        <span class="fw-bold small text-dark"><i class="bi bi-calendar2-week-fill text-primary me-1"></i>Last 8 Weeks Attendance</span>
+        <span class="badge bg-white text-dark border" style="font-size:11px;">
+          <b class="text-success">${c.last_8_weeks.present_8w} Present</b> · <b class="text-danger">${c.last_8_weeks.absent_8w} Absent</b> (${c.last_8_weeks.rate_8w}%)
+        </span>
+      </div>
+      <div class="row g-1 text-center">
+        ${c.last_8_weeks.weeks.map(w => `
+          <div class="col">
+            <div class="p-1 rounded-2 border ${w.status === 'present' ? 'bg-success-subtle border-success-subtle text-success' : (w.status === 'absent' ? 'bg-danger-subtle border-danger-subtle text-danger' : 'bg-white text-muted')}" title="${escapeHtml(w.range_str)}">
+              <div class="fw-bold" style="font-size:11px;">${w.status === 'present' ? '✓' : (w.status === 'absent' ? '✗' : '—')}</div>
+              <div style="font-size:9px;">${escapeHtml(w.label)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>` : ''}
 
     <!-- Attendance History Table -->
     <div class="border rounded-3 overflow-hidden">

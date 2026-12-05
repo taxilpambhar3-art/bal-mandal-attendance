@@ -91,6 +91,8 @@ class Child(Base):
     mobile_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, default="")
     uses_bus: Mapped[bool] = mapped_column(Boolean, default=False)
     bus_route: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, default="")
+    zone: Mapped[Optional[str]] = mapped_column(String(80), nullable=True, default="")
+    leader_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, default="")
     bal_mandal_id: Mapped[int] = mapped_column(ForeignKey("bal_mandals.id"))
     face_photo: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     face_descriptor: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -288,3 +290,15 @@ class UserNotificationRead(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     notification_id: Mapped[int] = mapped_column(ForeignKey("notifications.id", ondelete="CASCADE"), index=True)
     read_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now)
+
+
+class BusRoute(Base):
+    __tablename__ = "bus_routes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="CASCADE"), index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now)
+
+    branch = relationship("Branch", foreign_keys=[branch_id])

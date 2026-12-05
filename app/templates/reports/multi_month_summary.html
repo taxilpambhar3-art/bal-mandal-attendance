@@ -1,0 +1,223 @@
+{% extends "partials/shell.html" %}
+{% block title %}Multi-Month & 8-Week Attendance Summary — Bal Mandal{% endblock %}
+{% block sidenav %}
+  {% if user.role == 'super_admin' %}{% include "super_admin/_nav.html" %}
+  {% elif user.role == 'branch_admin' %}{% include "branch_admin/_nav.html" %}
+  {% else %}{% include "sanchalak/_nav.html" %}{% endif %}
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h5 class="fw-bold mb-1">
+      <i class="bi bi-calendar-range-fill text-primary me-2"></i>{{ months }}-Month & Last 8-Week Attendance Summary
+    </h5>
+    <small class="text-muted">
+      Range: <b>{{ start_date.strftime('%d %b %Y') }}</b> to <b>{{ end_date.strftime('%d %b %Y') }}</b>
+      ({{ months }} month{{ 's' if months != 1 else '' }}) · Per-child Present, Absent & Last 8 Weeks breakdown
+    </small>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{{ back_url }}" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm">
+      <i class="bi bi-arrow-left me-1"></i>Standard Reports
+    </a>
+    <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportSummaryCSV()">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" onclick="window.print()">
+      <i class="bi bi-printer me-1"></i>Print
+    </button>
+  </div>
+</div>
+
+<!-- Quick Preset Pills + Filters -->
+<div class="panel py-3 mb-4 shadow-sm">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3 pb-2 border-bottom">
+    <span class="small fw-bold text-secondary me-1"><i class="bi bi-clock-history me-1"></i>Quick Range:</span>
+    {% for p_m in [3, 5, 6, 8] %}
+    <a href="{{ base_url }}?months={{ p_m }}{% if selected_branch %}&branch_id={{ selected_branch }}{% endif %}{% if selected_mandal %}&mandal_id={{ selected_mandal }}{% endif %}{% if search_q %}&q={{ search_q|urlencode }}{% endif %}"
+       class="btn btn-sm fw-bold rounded-pill px-3 {{ 'btn-primary shadow-sm' if months == p_m else 'btn-outline-primary' }}">
+      Last {{ p_m }} Months
+    </a>
+    {% endfor %}
+  </div>
+
+  <form method="get" action="{{ base_url }}" class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small fw-bold text-secondary mb-1">Months (1–24):</label>
+      <input type="number" name="months" min="1" max="24" class="form-control form-control-sm" value="{{ months }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-bold text-secondary mb-1">Search Child (Name / Code / Zone):</label>
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" name="q" class="form-control" placeholder="e.g. Aryan, CH-001, East..." value="{{ search_q }}">
+      </div>
+    </div>
+    {% if user.role == 'super_admin' %}
+    <div class="col-md-2">
+      <label class="form-label small fw-bold text-secondary mb-1">Branch:</label>
+      <select name="branch_id" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">All Branches</option>
+        {% for b in branches %}
+        <option value="{{ b.id }}" {% if selected_branch == b.id %}selected{% endif %}>{{ b.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    {% if user.role in ['super_admin', 'branch_admin'] %}
+    <div class="col-md-3">
+      <label class="form-label small fw-bold text-secondary mb-1">Bal Mandal:</label>
+      <select name="mandal_id" class="form-select form-select-sm">
+        <option value="">All Bal Mandals</option>
+        {% for m in mandals %}
+        <option value="{{ m.id }}" {% if selected_mandal == m.id %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-bold shadow-sm">
+        <i class="bi bi-funnel-fill me-1"></i>Apply
+      </button>
+      {% if search_q or selected_branch or (user.role != 'sanchalak' and selected_mandal) or months != 3 %}
+      <a href="{{ base_url }}" class="btn btn-outline-secondary btn-sm" title="Reset">
+        <i class="bi bi-x-circle"></i>
+      </a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- KPI Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="ico bg-primary-subtle text-primary"><i class="bi bi-people-fill"></i></div>
+      <h3>{{ total_children }}</h3>
+      <p>Children Listed</p>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="ico bg-success-subtle text-success"><i class="bi bi-check-circle-fill"></i></div>
+      <h3>{{ total_present }}</h3>
+      <p>Total Present ({{ months }}m)</p>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="ico bg-danger-subtle text-danger"><i class="bi bi-x-circle-fill"></i></div>
+      <h3>{{ total_absent }}</h3>
+      <p>Total Absent ({{ months }}m)</p>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card">
+      <div class="ico bg-info-subtle text-info"><i class="bi bi-graph-up-arrow"></i></div>
+      <h3>{{ avg_rate }}%</h3>
+      <p>Average Attendance</p>
+    </div>
+  </div>
+</div>
+
+<!-- Child-Level Table -->
+<div class="panel p-0 overflow-hidden shadow-sm">
+  <div class="p-3 bg-white border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h6 class="mb-0 fw-bold"><i class="bi bi-table text-primary me-2"></i>Child Attendance ({{ months }} Months + Last 8 Weeks)</h6>
+      <small class="text-muted">Click any child's name to open their full profile & 8-week history</small>
+    </div>
+    <div class="d-flex gap-2 small">
+      <span class="badge bg-success-subtle text-success border"><i class="bi bi-check-lg me-1"></i>Present</span>
+      <span class="badge bg-danger-subtle text-danger border"><i class="bi bi-x-lg me-1"></i>Absent</span>
+      <span class="badge bg-light text-muted border">— No Session</span>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table mock table-hover align-middle mb-0" id="multiMonthTable">
+      <thead class="table-light">
+        <tr>
+          <th>Child</th>
+          <th>Bal Mandal / Zone</th>
+          <th class="text-center">Present ({{ months }}m)</th>
+          <th class="text-center">Absent ({{ months }}m)</th>
+          <th class="text-center">Sessions</th>
+          <th>Rate %</th>
+          <th>Last 8 Weeks (Oldest → Latest)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>
+            <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="fw-bold text-dark text-decoration-none dossier-link">
+              {{ r.child.name }}
+            </a>
+            <small class="text-muted d-block font-monospace" style="font-size:11px;">{{ r.child.child_code }}</small>
+          </td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ r.mandal.name if r.mandal else '—' }}</span>
+            {% if r.branch and user.role == 'super_admin' %}
+            <small class="text-muted d-block" style="font-size:11px;">{{ r.branch.name }}</small>
+            {% endif %}
+            {% if r.child.zone %}
+            <small class="text-primary d-block" style="font-size:11px;"><i class="bi bi-pin-map me-1"></i>{{ r.child.zone }}</small>
+            {% endif %}
+          </td>
+          <td class="text-center"><span class="badge badge-soft-success fs-6">{{ r.present }}</span></td>
+          <td class="text-center"><span class="badge badge-soft-danger fs-6">{{ r.absent }}</span></td>
+          <td class="text-center fw-bold text-secondary">{{ r.sessions }}</td>
+          <td style="min-width:110px;">
+            <div class="d-flex align-items-center gap-2">
+              <div class="progress flex-grow-1" style="height:6px;">
+                <div class="progress-bar {{ 'bg-success' if r.rate >= 75 else ('bg-warning' if r.rate >= 50 else 'bg-danger') }}" style="width:{{ r.rate }}%;"></div>
+              </div>
+              <b class="small">{{ r.rate }}%</b>
+            </div>
+          </td>
+          <td>
+            <div class="d-flex align-items-center gap-1 flex-nowrap">
+              {% for w in r.weeks_8 %}
+                {% if w.status == 'present' %}
+                <span class="badge bg-success text-white px-1 py-1" style="font-size:10px; min-width:22px;" title="Week {{ w.label }}: Present">✓</span>
+                {% elif w.status == 'absent' %}
+                <span class="badge bg-danger text-white px-1 py-1" style="font-size:10px; min-width:22px;" title="Week {{ w.label }}: Absent">✗</span>
+                {% else %}
+                <span class="badge bg-light text-muted border px-1 py-1" style="font-size:10px; min-width:22px;" title="Week {{ w.label }}: No Session">—</span>
+                {% endif %}
+              {% endfor %}
+              <small class="text-muted ms-1 text-nowrap" style="font-size:11px;">({{ r.present_8w }}P / {{ r.absent_8w }}A)</small>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-5">
+            No children found matching the selected filters.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function exportSummaryCSV() {
+  const table = document.getElementById('multiMonthTable');
+  if (!table) return;
+  let csv = [];
+  table.querySelectorAll('tr').forEach(row => {
+    const cols = Array.from(row.querySelectorAll('th, td')).map(cell => {
+      return '"' + cell.innerText.replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"';
+    });
+    csv.push(cols.join(','));
+  });
+  const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'attendance_summary_{{ months }}_months.csv';
+  link.click();
+}
+</script>
+{% endblock %}

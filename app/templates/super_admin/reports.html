@@ -7,7 +7,10 @@
     <h5 class="fw-bold mb-1"><i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Consolidated Attendance Reports</h5>
     <small class="text-muted">{{ month_label }} · Comprehensive attendance analysis across all Branches and Bal Mandals</small>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="/super-admin/reports/summary?months=3" class="btn btn-sm btn-primary fw-bold shadow-sm">
+      <i class="bi bi-calendar-range-fill me-1"></i>3 / 6 / 8-Month & 8-Week Summary
+    </a>
     <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportSuperCSV()">
       <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
     </button>

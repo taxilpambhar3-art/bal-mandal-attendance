@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 from ..database import get_db
 from ..deps import login_required
 from ..models import Attendance, BalMandal, Branch, Child, User
+from ..report_utils import compute_child_last_8_weeks
 from ..weeks import current_week_info, format_dt, gujarati_month
 
 router = APIRouter(tags=["dossier"])
@@ -147,6 +148,8 @@ def api_child_dossier(
             "address": child.address or "—",
             "uses_bus": child.uses_bus,
             "bus_route": child.bus_route or "Not Assigned",
+            "zone": child.zone or "—",
+            "leader_name": child.leader_name or "—",
             "face_photo": f"/static/uploads/{child.face_photo}" if child.face_photo else None,
             "face_registered": bool(child.face_photo),
             "is_active": child.is_active,
@@ -173,6 +176,7 @@ def api_child_dossier(
                 "attendance_rate": rate,
                 "total_sessions": mandal_sessions,
             },
+            "last_8_weeks": compute_child_last_8_weeks(db, child),
             "history": history,
             "edit_url": edit_url,
             "view_url": f"/dossier/child/{child.id}",
@@ -520,6 +524,7 @@ def child_dossier_view(
                 "attendance_rate": rate,
                 "total_sessions": mandal_sessions,
             },
+            "last_8_weeks": compute_child_last_8_weeks(db, child),
             "history": recent_att,
             "week": current_week_info(),
             "active": "dossier",

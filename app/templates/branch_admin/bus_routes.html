@@ -1,0 +1,107 @@
+{% extends "partials/shell.html" %}
+{% block title %}Bus Routes — {{ branch.name if branch else 'Branch Admin' }}{% endblock %}
+{% block sidenav %}{% include "branch_admin/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h5 class="fw-bold mb-1">
+      <i class="bi bi-bus-front-fill text-warning me-2"></i>Bus Routes Management
+    </h5>
+    <small class="text-muted">Add and manage bus route names for {{ branch.name if branch else 'your branch' }}. Added routes appear as a dropdown during Child Enrollment.</small>
+  </div>
+  <a href="/branch-admin/children/add" class="btn btn-warning btn-sm fw-bold shadow-sm">
+    <i class="bi bi-person-plus-fill me-1"></i>Enroll Child
+  </a>
+</div>
+
+{% if msg == 'added' %}
+<div class="alert alert-success alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-check-circle-fill text-success fs-5"></i>
+  <div><b>Bus Route Added:</b> New bus route is now available in the Child Enrollment dropdown.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif msg == 'exists' %}
+<div class="alert alert-warning alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+  <div><b>Already Exists:</b> That bus route name is already in your branch list.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif msg == 'deleted' %}
+<div class="alert alert-secondary alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-trash-fill text-secondary fs-5"></i>
+  <div><b>Deleted:</b> Bus route removed from dropdown options.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif msg == 'empty' %}
+<div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-exclamation-circle-fill text-danger fs-5"></i>
+  <div><b>Invalid Name:</b> Please enter a valid bus route name.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="panel">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle-fill text-success me-2"></i>Add New Bus Route</h6>
+      <form method="post" action="/branch-admin/bus-routes/add">
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-secondary">Bus Route Name <span class="text-danger">*</span></label>
+          <input type="text" name="name" class="form-control" placeholder="e.g. Route 1 - Nikol Cross Road" maxlength="100" required autofocus>
+          <small class="text-muted" style="font-size:11.5px;">This name will appear in the Bus Route dropdown for all Bal Mandals in {{ branch.name if branch else 'this branch' }}.</small>
+        </div>
+        <button type="submit" class="btn btn-success w-100 fw-bold shadow-sm">
+          <i class="bi bi-plus-lg me-1"></i>Add Bus Route
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="panel p-0 overflow-hidden shadow-sm">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-list-ul text-primary me-2"></i>Saved Bus Routes ({{ routes|length }})</h6>
+      </div>
+      <div class="table-responsive">
+        <table class="table mock table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>Bus Route Name</th>
+              <th>Children Assigned</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in routes %}
+            <tr>
+              <td class="text-muted small">{{ loop.index }}</td>
+              <td>
+                <span class="fw-bold text-dark"><i class="bi bi-bus-front-fill text-warning me-2"></i>{{ r.name }}</span>
+              </td>
+              <td>
+                <span class="badge badge-soft-primary">{{ route_counts.get(r.name, 0) }} Children</span>
+              </td>
+              <td class="text-end">
+                <form method="post" action="/branch-admin/bus-routes/{{ r.id }}/delete" onsubmit="return confirm('Remove bus route \'{{ r.name }}\'?');" style="display:inline;">
+                  <button type="submit" class="btn btn-outline-danger btn-sm py-1 px-2" title="Delete Bus Route">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="4" class="text-center text-muted py-5">
+                <i class="bi bi-bus-front fs-1 d-block mb-2 opacity-50"></i>
+                No bus routes added yet. Add your first route on the left!
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

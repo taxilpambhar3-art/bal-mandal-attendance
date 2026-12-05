@@ -194,7 +194,13 @@
                 {% endif %}
               </div>
               <div>
+                {% if u.role in ['branch_admin', 'sanchalak'] and u.is_active %}
+                <a href="/super-admin/users/{{ u.id }}/impersonate" target="_blank" class="fw-bold text-dark text-decoration-none dossier-link" title="Open & log in as {{ u.full_name }} in a new tab">
+                  {{ u.full_name }} <i class="bi bi-box-arrow-up-right text-primary ms-1" style="font-size:11px;"></i>
+                </a>
+                {% else %}
                 <b class="text-dark">{{ u.full_name }}</b>
+                {% endif %}
                 {% if u.mobile %}
                 <small class="text-muted d-block" style="font-size:11.5px;"><i class="bi bi-telephone text-secondary me-1"></i>{{ u.mobile }}</small>
                 {% else %}

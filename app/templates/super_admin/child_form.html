@@ -140,8 +140,25 @@
           </div>
         </div>
 
-        <!-- Row 4: Residential Address -->
+        <!-- Row 4: Zone, Sanchalak / Head / Leader & Residential Address -->
         <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-secondary mb-1">
+              <i class="bi bi-pin-map-fill text-primary me-1"></i>Zone
+            </label>
+            <input type="text" name="zone" class="form-control" placeholder="e.g. Zone 1 / East Zone" maxlength="80" value="{{ child.zone if child else (form_data.zone if form_data else '') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-secondary mb-1">
+              <i class="bi bi-person-badge-fill text-success me-1"></i>Sanchalak / Head / Leader
+            </label>
+            <input type="text" name="leader_name" list="leaderOptionsList" class="form-control" placeholder="Select or type Head / Leader name" maxlength="120" value="{{ child.leader_name if child else (form_data.leader_name if form_data else '') }}">
+            <datalist id="leaderOptionsList">
+              {% for ldr in leaders or [] %}
+              <option value="{{ ldr.full_name }}">
+              {% endfor %}
+            </datalist>
+          </div>
           <div class="col-12">
             <label class="form-label small fw-bold text-secondary mb-1">
               <i class="bi bi-geo-alt-fill text-danger me-1"></i>Residential Address
@@ -163,8 +180,18 @@
               <div id="busDetailsContainer" style="display:{% if (child and child.uses_bus) or (form_data and form_data.uses_bus) %}block{% else %}none{% endif %};" class="mt-2 pt-2 border-top">
                 <div class="row g-2">
                   <div class="col-md-6">
-                    <label class="form-label small fw-bold text-secondary mb-1">Bus Route / Stop Name</label>
-                    <input name="bus_route" class="form-control form-control-sm" placeholder="e.g. Route #3 - Maninagar Cross Road" value="{{ child.bus_route if child else (form_data.bus_route if form_data else '') }}" maxlength="100">
+                    <label class="form-label small fw-bold text-secondary mb-1">Select Bus Route</label>
+                    {% set current_route = child.bus_route if child else (form_data.bus_route if form_data else '') %}
+                    {% set route_names = (bus_routes or []) | map(attribute='name') | list %}
+                    <select name="bus_route" id="busRouteSelect" class="form-select form-select-sm">
+                      <option value="">-- Select Bus Route --</option>
+                      {% for br in bus_routes or [] %}
+                      <option value="{{ br.name }}" {% if current_route == br.name %}selected{% endif %}>{{ br.name }}{% if br.branch %} ({{ br.branch.name }}){% endif %}</option>
+                      {% endfor %}
+                      {% if current_route and current_route not in route_names %}
+                      <option value="{{ current_route }}" selected>{{ current_route }} (Legacy)</option>
+                      {% endif %}
+                    </select>
                   </div>
                   <div class="col-md-6 d-flex align-items-center">
                     <small class="text-muted" style="font-size:11.5px;">

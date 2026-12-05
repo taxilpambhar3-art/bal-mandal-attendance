@@ -9,10 +9,11 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from ..auth import hash_password
+from ..auth import ROLE_HOME, hash_password
 from ..database import get_db, UPLOAD_DIR
 from ..deps import role_required, safe_int
-from ..models import Attendance, BalMandal, Branch, Child, Event, User
+from ..models import Attendance, BalMandal, Branch, BusRoute, Child, Event, User
+from ..report_utils import compute_multi_month_summary
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
 from ..child_utils import STANDARDS, promote_standard, parse_dob_strict, validate_child_form_data
 
@@ -729,6 +730,53 @@ def reports(
     )
 
 
+@router.get("/reports/summary")
+def reports_summary(
+    request: Request,
+    user: User = Depends(role_required("super_admin")),
+    db: Session = Depends(get_db),
+    months: str | None = None,
+    branch_id: str | None = None,
+    mandal_id: str | None = None,
+    q: str | None = None,
+):
+    m_count = safe_int(months) or 3
+    m_count = max(1, min(m_count, 24))
+    b_id = safe_int(branch_id)
+    m_id = safe_int(mandal_id)
+
+    mandals_q = db.query(BalMandal).filter(BalMandal.is_active.is_(True))
+    if b_id:
+        mandals_q = mandals_q.filter(BalMandal.branch_id == b_id)
+    mandals_dropdown = mandals_q.order_by(BalMandal.name).all()
+
+    if m_id:
+        bm_ids = [m_id]
+    elif b_id:
+        bm_ids = [m.id for m in mandals_dropdown]
+    else:
+        bm_ids = [m.id for m in db.query(BalMandal).filter(BalMandal.is_active.is_(True)).all()]
+
+    summary = compute_multi_month_summary(db, bm_ids, months=m_count, search_q=q or "")
+    branches = db.query(Branch).order_by(Branch.name).all()
+    return templates.TemplateResponse(
+        "reports/multi_month_summary.html",
+        _ctx(
+            request,
+            user,
+            active="reports",
+            base_url="/super-admin/reports/summary",
+            back_url="/super-admin/reports",
+            branches=branches,
+            mandals=mandals_dropdown,
+            selected_branch=b_id,
+            selected_mandal=m_id,
+            search_q=q or "",
+            **summary,
+        ),
+    )
+
+
 @router.get("/mandals")
 def mandals_list(
     request: Request,
@@ -870,6 +918,23 @@ def users_list(
             sanchalak_count=sanchalak_count,
         ),
     )
+
+
+@router.get("/users/{user_id}/impersonate")
+def impersonate_user(
+    user_id: int,
+    request: Request,
+    user: User = Depends(role_required("super_admin")),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if not target or not target.is_active or target.role not in ("branch_admin", "sanchalak"):
+        return RedirectResponse("/super-admin/users?msg=error_not_found", status_code=303)
+    if not request.session.get("impersonator_id"):
+        request.session["impersonator_id"] = user.id
+    request.session["user_id"] = target.id
+    request.session["role"] = target.role
+    return RedirectResponse(ROLE_HOME.get(target.role, "/login"), status_code=303)
 
 
 @router.get("/credentials")
@@ -1131,9 +1196,11 @@ def child_edit_form(
     if not child:
         return RedirectResponse("/super-admin/children", status_code=303)
     mandals = db.query(BalMandal).options(joinedload(BalMandal.branch)).filter(BalMandal.is_active.is_(True)).order_by(BalMandal.name).all()
+    bus_routes = db.query(BusRoute).options(joinedload(BusRoute.branch)).filter(BusRoute.is_active.is_(True)).order_by(BusRoute.name).all()
+    leaders = db.query(User).filter(User.role.in_(["branch_admin", "sanchalak"]), User.is_active.is_(True)).order_by(User.full_name).all()
     return templates.TemplateResponse(
         "super_admin/child_form.html",
-        _ctx(request, user, active="children", child=child, mandals=mandals, selected_mandal_id=child.bal_mandal_id, standards=STANDARDS),
+        _ctx(request, user, active="children", child=child, mandals=mandals, selected_mandal_id=child.bal_mandal_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders),
     )
 
 
@@ -1154,6 +1221,8 @@ def child_edit_submit(
     position: str = Form("Student"),
     standard: str = Form(""),
     address: str = Form(""),
+    zone: str = Form(""),
+    leader_name: str = Form(""),
     uses_bus: bool = Form(False),
     bus_route: str = Form(""),
     photo_data: str = Form(""),
@@ -1164,6 +1233,8 @@ def child_edit_submit(
         return RedirectResponse("/super-admin/children", status_code=303)
     m_id = safe_int(bal_mandal_id)
     mandals = db.query(BalMandal).options(joinedload(BalMandal.branch)).filter(BalMandal.is_active.is_(True)).order_by(BalMandal.name).all()
+    bus_routes = db.query(BusRoute).options(joinedload(BusRoute.branch)).filter(BusRoute.is_active.is_(True)).order_by(BusRoute.name).all()
+    leaders = db.query(User).filter(User.role.in_(["branch_admin", "sanchalak"]), User.is_active.is_(True)).order_by(User.full_name).all()
 
     form_data = {
         "first_name": first_name,
@@ -1174,6 +1245,8 @@ def child_edit_submit(
         "position": position,
         "standard": standard,
         "address": address,
+        "zone": zone,
+        "leader_name": leader_name,
         "mobile_number": mobile_number,
         "uses_bus": uses_bus,
         "bus_route": bus_route,
@@ -1198,7 +1271,7 @@ def child_edit_submit(
     if not is_valid:
         return templates.TemplateResponse(
             "super_admin/child_form.html",
-            _ctx(request, user, active="children", child=child, mandals=mandals, selected_mandal_id=m_id, standards=STANDARDS, form_data=form_data, error_msg=err),
+            _ctx(request, user, active="children", child=child, mandals=mandals, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, form_data=form_data, error_msg=err),
         )
 
     # Check child_code uniqueness against other records
@@ -1206,7 +1279,7 @@ def child_edit_submit(
     if existing:
         return templates.TemplateResponse(
             "super_admin/child_form.html",
-            _ctx(request, user, active="children", child=child, mandals=mandals, selected_mandal_id=m_id, standards=STANDARDS, form_data=form_data, error_msg=f"Child ID '{child_code}' is already assigned to another child."),
+            _ctx(request, user, active="children", child=child, mandals=mandals, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, form_data=form_data, error_msg=f"Child ID '{child_code}' is already assigned to another child."),
         )
 
     fn = first_name.strip()
@@ -1225,6 +1298,8 @@ def child_edit_submit(
     child.position = position.strip() if position else "Student"
     child.standard = standard.strip()
     child.address = address.strip()
+    child.zone = zone.strip()
+    child.leader_name = leader_name.strip()
     child.guardian_name = fath or None
     child.mobile_number = mobile_number.strip()
     child.uses_bus = bool(uses_bus)

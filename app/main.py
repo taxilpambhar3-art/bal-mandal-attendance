@@ -150,6 +150,8 @@ def on_startup():
                     "address": "TEXT DEFAULT ''",
                     "uses_bus": "BOOLEAN DEFAULT 0",
                     "bus_route": "VARCHAR(100) DEFAULT ''",
+                    "zone": "VARCHAR(80) DEFAULT ''",
+                    "leader_name": "VARCHAR(120) DEFAULT ''",
                     "face_descriptor": "TEXT DEFAULT NULL",
                 }
                 for col_name, col_def in new_cols.items():
@@ -228,6 +230,8 @@ def on_startup():
                 "ALTER TABLE children ADD COLUMN IF NOT EXISTS address TEXT DEFAULT ''",
                 "ALTER TABLE children ADD COLUMN IF NOT EXISTS uses_bus BOOLEAN DEFAULT FALSE",
                 "ALTER TABLE children ADD COLUMN IF NOT EXISTS bus_route VARCHAR(100) DEFAULT ''",
+                "ALTER TABLE children ADD COLUMN IF NOT EXISTS zone VARCHAR(80) DEFAULT ''",
+                "ALTER TABLE children ADD COLUMN IF NOT EXISTS leader_name VARCHAR(120) DEFAULT ''",
                 "ALTER TABLE children ADD COLUMN IF NOT EXISTS face_descriptor TEXT DEFAULT NULL",
                 "ALTER TABLE events ADD COLUMN IF NOT EXISTS is_completed BOOLEAN DEFAULT FALSE",
                 "ALTER TABLE events ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NULL",

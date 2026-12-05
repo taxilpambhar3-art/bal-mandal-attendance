@@ -101,7 +101,21 @@ def login_submit(
         )
     request.session["user_id"] = user.id
     request.session["role"] = user.role
+    request.session.pop("impersonator_id", None)
     return RedirectResponse(ROLE_HOME[user.role], status_code=303)
+
+
+@router.get("/exit-impersonation")
+@router.post("/exit-impersonation")
+def exit_impersonation(request: Request, db: Session = Depends(get_db)):
+    imp_id = request.session.pop("impersonator_id", None)
+    if imp_id:
+        admin = db.get(User, imp_id)
+        if admin and admin.is_active and admin.role == "super_admin":
+            request.session["user_id"] = admin.id
+            request.session["role"] = admin.role
+            return RedirectResponse("/super-admin/users", status_code=303)
+    return RedirectResponse("/login", status_code=303)
 
 
 @router.get("/logout")

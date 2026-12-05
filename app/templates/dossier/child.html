@@ -198,7 +198,7 @@
         {% endif %}
       </div>
 
-      <div class="p-3 bg-light rounded-3 border">
+      <div class="p-3 bg-light rounded-3 border mb-3">
         <small class="text-muted d-block" style="font-size:11px;">SANCHALAK (COORDINATOR)</small>
         {% if sanchalak %}
         <div class="fw-bold text-dark mt-1">{{ sanchalak.full_name }}</div>
@@ -212,6 +212,21 @@
         {% endif %}
       </div>
 
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <div class="p-2 bg-light rounded-3 border h-100">
+            <small class="text-muted d-block" style="font-size:10.5px;">ZONE</small>
+            <b class="text-dark small">{{ child.zone or '—' }}</b>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="p-2 bg-light rounded-3 border h-100">
+            <small class="text-muted d-block" style="font-size:10.5px;">HEAD / LEADER</small>
+            <b class="text-dark small">{{ child.leader_name or '—' }}</b>
+          </div>
+        </div>
+      </div>
+
       <div class="mt-3">
         <small class="text-muted d-block" style="font-size:11px;">RESIDENTIAL ADDRESS</small>
         <p class="small text-dark mb-0 mt-1 p-2 bg-light rounded border">
@@ -221,9 +236,32 @@
     </div>
   </div>
 
-  <!-- Attendance History Table -->
+  <!-- Attendance History Table + Last 8 Weeks -->
   <div class="col-lg-7">
-    <div class="panel h-100 p-0 overflow-hidden">
+    {% if last_8_weeks and last_8_weeks.weeks %}
+    <div class="panel mb-3 p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <h6 class="fw-bold mb-0 text-dark">
+          <i class="bi bi-calendar2-week-fill text-primary me-2"></i>Last 8 Weeks Attendance
+        </h6>
+        <span class="badge bg-light text-dark border">
+          <b class="text-success">{{ last_8_weeks.present_8w }} Present</b> ·
+          <b class="text-danger">{{ last_8_weeks.absent_8w }} Absent</b> ({{ last_8_weeks.rate_8w }}%)
+        </span>
+      </div>
+      <div class="row g-2 text-center">
+        {% for w in last_8_weeks.weeks %}
+        <div class="col-3 col-sm">
+          <div class="p-2 rounded-3 border {{ 'bg-success-subtle border-success text-success' if w.status == 'present' else ('bg-danger-subtle border-danger text-danger' if w.status == 'absent' else 'bg-light text-muted') }}" title="{{ w.range_str }}">
+            <div class="fw-bold fs-6">{{ '✓' if w.status == 'present' else ('✗' if w.status == 'absent' else '—') }}</div>
+            <div style="font-size:10.5px;">{{ w.label }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="panel p-0 overflow-hidden">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-white">
         <h6 class="fw-bold mb-0 text-dark">
           <i class="bi bi-clock-history text-success me-2"></i>Attendance Log History
