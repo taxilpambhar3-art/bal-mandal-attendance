@@ -27,7 +27,7 @@
         <i class="bi bi-trophy-fill"></i>
       </div>
       <div class="fw-bold" style="font-size:14px;">
-        <a href="javascript:void(0)" onclick="openDossier('child', {{ ranking[0].child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+        <a href="javascript:void(0)" onclick="openDossier('child', {{ ranking[0].child.id }})" class="dossier-link text-dark" title="View Child Profile">
           {{ ranking[0].child.name }}
         </a>
       </div>
@@ -45,7 +45,7 @@
         <i class="bi bi-award-fill"></i>
       </div>
       <div class="fw-bold" style="font-size:14px;">
-        <a href="javascript:void(0)" onclick="openDossier('child', {{ ranking[1].child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+        <a href="javascript:void(0)" onclick="openDossier('child', {{ ranking[1].child.id }})" class="dossier-link text-dark" title="View Child Profile">
           {{ ranking[1].child.name }}
         </a>
       </div>
@@ -63,7 +63,7 @@
         <i class="bi bi-star-fill"></i>
       </div>
       <div class="fw-bold" style="font-size:14px;">
-        <a href="javascript:void(0)" onclick="openDossier('child', {{ ranking[2].child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+        <a href="javascript:void(0)" onclick="openDossier('child', {{ ranking[2].child.id }})" class="dossier-link text-dark" title="View Child Profile">
           {{ ranking[2].child.name }}
         </a>
       </div>
@@ -100,7 +100,7 @@
         <tr>
           <td>{{ loop.index }}</td>
           <td class="fw-semibold">
-            <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="dossier-link text-dark" title="View Child Profile">
               {{ r.child.name }}
             </a>
             <small class="text-muted font-monospace">({{ r.child.child_code }})</small>

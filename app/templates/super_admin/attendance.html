@@ -89,7 +89,7 @@
           </td>
           <td>
             {% if a.child %}
-            <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" class="dossier-link text-dark" title="View Child Profile">
               <b>{{ a.child.name }}</b>
             </a>
             <small class="text-muted d-block font-monospace">{{ a.child.child_code }}</small>
@@ -99,7 +99,7 @@
           </td>
           <td>
             {% if a.bal_mandal and a.bal_mandal.branch %}
-            <a href="javascript:void(0)" onclick="openDossier('branch', {{ a.bal_mandal.branch.id }})" class="fw-semibold text-primary text-decoration-none dossier-link" title="Open Branch Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('branch', {{ a.bal_mandal.branch.id }})" class="fw-semibold text-primary text-decoration-none dossier-link" title="View Branch Details">
               <i class="bi bi-building me-1"></i>{{ a.bal_mandal.branch.name }}
             </a>
             <small class="text-muted d-block">{{ a.bal_mandal.branch.city }}</small>
@@ -109,7 +109,7 @@
           </td>
           <td>
             {% if a.bal_mandal %}
-            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ a.bal_mandal.id }})" class="badge bg-light text-dark border text-decoration-none dossier-badge-link" title="Open Bal Mandal Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ a.bal_mandal.id }})" class="badge bg-light text-dark border text-decoration-none dossier-badge-link" title="View Bal Mandal Details">
               <i class="bi bi-diagram-3 text-success me-1"></i>{{ a.bal_mandal.name }}
             </a>
             {% else %}

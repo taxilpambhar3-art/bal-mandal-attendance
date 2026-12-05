@@ -72,11 +72,11 @@
           <td>
             <div class="d-flex align-items-center gap-2">
               {% if a.child and a.child.face_photo %}
-              <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" title="Open Child Dossier">
+              <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" title="View Child Profile">
                 <img src="/static/uploads/{{ a.child.face_photo }}" class="rounded-circle shadow-sm" style="width:36px;height:36px;object-fit:cover;border:1.5px solid #3b82f6;" alt="">
               </a>
               {% else %}
-              <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" title="Open Child Dossier" class="text-decoration-none">
+              <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" title="View Child Profile" class="text-decoration-none">
                 <div style="width:36px;height:36px;border-radius:50%;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-weight:700;color:#64748b;">
                   {{ a.child.name[0] if a.child else '?' }}
                 </div>
@@ -84,7 +84,7 @@
               {% endif %}
               <div>
                 {% if a.child %}
-                <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" class="fw-bold text-dark text-decoration-none dossier-link" title="Open Child Dossier">
+                <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" class="fw-bold text-dark text-decoration-none dossier-link" title="View Child Profile">
                   {{ a.child.name }}
                 </a>
                 <small class="text-muted d-block font-monospace">{{ a.child.child_code }}</small>
@@ -96,7 +96,7 @@
           </td>
           <td>
             {% if a.bal_mandal %}
-            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ a.bal_mandal.id }})" class="badge badge-soft-primary text-decoration-none dossier-badge-link" title="Open Bal Mandal Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ a.bal_mandal.id }})" class="badge badge-soft-primary text-decoration-none dossier-badge-link" title="View Bal Mandal Details">
               <i class="bi bi-diagram-3-fill me-1"></i>{{ a.bal_mandal.name }}
             </a>
             {% else %}

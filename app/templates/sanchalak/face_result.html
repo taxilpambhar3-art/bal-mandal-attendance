@@ -91,7 +91,7 @@
           <div class="col-6">
             <span class="text-muted">Name:</span>
             <b>
-              <a href="javascript:void(0)" onclick="openDossier('child', {{ child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+              <a href="javascript:void(0)" onclick="openDossier('child', {{ child.id }})" class="dossier-link text-dark" title="View Child Profile">
                 {{ child.name }}
               </a>
             </b>
@@ -102,7 +102,7 @@
           <div class="col-6">
             <span class="text-muted">Bal Mandal:</span>
             {% if mandal %}
-            <b><a href="javascript:void(0)" onclick="openDossier('mandal', {{ mandal.id }})" class="dossier-link text-primary" title="Open Bal Mandal Dossier">{{ mandal.name }}</a></b>
+            <b><a href="javascript:void(0)" onclick="openDossier('mandal', {{ mandal.id }})" class="dossier-link text-primary" title="View Bal Mandal Details">{{ mandal.name }}</a></b>
             {% else %}
             <b>—</b>
             {% endif %}
@@ -110,7 +110,7 @@
           <div class="col-6">
             <span class="text-muted">Branch:</span>
             {% if mandal and mandal.branch %}
-            <b><a href="javascript:void(0)" onclick="openDossier('branch', {{ mandal.branch.id }})" class="dossier-link text-primary" title="Open Branch Dossier">{{ mandal.branch.name }}</a></b>
+            <b><a href="javascript:void(0)" onclick="openDossier('branch', {{ mandal.branch.id }})" class="dossier-link text-primary" title="View Branch Details">{{ mandal.branch.name }}</a></b>
             {% else %}
             <b>—</b>
             {% endif %}
@@ -123,7 +123,7 @@
         </div>
         <div>
           <button type="button" class="btn btn-outline-danger btn-sm w-100 fw-bold shadow-sm mb-2" onclick="openDossier('child', {{ child.id }})">
-            <i class="bi bi-file-earmark-person me-1"></i>Open {{ child.name }}'s Complete Dossier
+            <i class="bi bi-person-vcard me-1"></i>Open {{ child.name }}'s Full Profile
           </button>
         </div>
       </div>

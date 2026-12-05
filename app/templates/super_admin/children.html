@@ -112,7 +112,7 @@
         {% for r in rows %}
         <tr>
           <td>
-            <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" title="Open Child Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" title="View Child Profile">
               {% if r.child.face_photo %}
               <img src="/static/uploads/{{ r.child.face_photo }}" class="rounded-circle shadow-sm" style="width:42px;height:42px;object-fit:cover;border:2px solid #3b82f6;" alt="" onerror="this.onerror=null; this.src='/static/img/avatar-placeholder.svg';">
               {% else %}
@@ -124,7 +124,7 @@
           </td>
           <td>
             <div class="fw-bold text-dark d-flex align-items-center gap-1 flex-wrap">
-              <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+              <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="dossier-link text-dark" title="View Child Profile">
                 {{ r.child.name }}
               </a>
               {% if not r.child.is_active %}
@@ -160,7 +160,7 @@
           </td>
           <td>
             {% if r.branch %}
-            <a href="javascript:void(0)" onclick="openDossier('branch', {{ r.branch.id }})" class="fw-semibold text-primary text-decoration-none dossier-link" title="Open Branch Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('branch', {{ r.branch.id }})" class="fw-semibold text-primary text-decoration-none dossier-link" title="View Branch Details">
               {{ r.branch.name }}
             </a>
             <small class="text-muted d-block">{{ r.branch.city }}</small>
@@ -170,7 +170,7 @@
           </td>
           <td>
             {% if r.mandal %}
-            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ r.mandal.id }})" class="badge bg-light text-dark border text-decoration-none dossier-badge-link" title="Open Bal Mandal Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ r.mandal.id }})" class="badge bg-light text-dark border text-decoration-none dossier-badge-link" title="View Bal Mandal Details">
               <i class="bi bi-diagram-3 text-success me-1"></i>{{ r.mandal.name }}
             </a>
             {% else %}
@@ -204,8 +204,8 @@
           </td>
           <td class="text-end text-nowrap">
             <div class="btn-group btn-group-sm">
-              <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="btn btn-outline-danger" title="Open Child Dossier">
-                <i class="bi bi-file-earmark-person me-1"></i>Dossier
+              <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="btn btn-outline-danger" title="View Child Profile">
+                <i class="bi bi-person-vcard me-1"></i>Profile
               </a>
               <a href="/super-admin/children/{{ r.child.id }}/edit" class="btn btn-outline-warning" title="Edit Child Details">
                 <i class="bi bi-pencil-square me-1"></i>Edit

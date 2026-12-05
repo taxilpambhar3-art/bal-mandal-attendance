@@ -305,21 +305,21 @@
       <!-- Modal Header -->
       <div class="p-3 px-4 border-bottom d-flex align-items-center justify-content-between bg-light-subtle">
         <div class="d-flex align-items-center gap-2 flex-grow-1 overflow-hidden me-2">
-          <button type="button" id="dossierBackBtn" class="btn btn-outline-secondary btn-sm d-none" onclick="dossierBack()" title="Back to previous dossier">
+          <button type="button" id="dossierBackBtn" class="btn btn-outline-secondary btn-sm d-none" onclick="dossierBack()" title="Back to previous view">
             <i class="bi bi-arrow-left me-1"></i>Back
           </button>
           <span id="dossierBadge" class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 font-monospace" style="font-size: 11px;">
-            DOSSIER
+            DETAILS
           </span>
           <h6 class="modal-title fw-bold text-dark text-truncate mb-0" id="dossierModalTitle">
-            Loading Dossier...
+            Loading Details...
           </h6>
         </div>
         <div class="d-flex align-items-center gap-2 flex-shrink-0">
-          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="printDossierModal()" title="Print Dossier">
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="printDossierModal()" title="Print">
             <i class="bi bi-printer"></i>
           </button>
-          <a id="dossierNewTabLink" href="#" target="_blank" class="btn btn-outline-secondary btn-sm" title="Open full dossier in new tab">
+          <a id="dossierNewTabLink" href="#" target="_blank" class="btn btn-outline-secondary btn-sm" title="Open full page in new tab">
             <i class="bi bi-box-arrow-up-right"></i>
           </a>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -330,7 +330,7 @@
       <div class="modal-body p-4" id="dossierModalBody" style="min-height: 340px;">
         <div class="d-flex flex-column align-items-center justify-content-center py-5 text-muted">
           <div class="spinner-border text-danger mb-2" role="status" style="color: #AC2B31 !important;"></div>
-          <span class="small fw-semibold">Loading dossier records...</span>
+          <span class="small fw-semibold">Loading records...</span>
         </div>
       </div>
     </div>
@@ -536,7 +536,7 @@ function renderSpotlightResults(categories, query) {
             </div>
           </div>
           <div class="d-flex align-items-center gap-2 flex-shrink-0">
-            ${item.dossier_type ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 10px;"><i class="bi bi-file-earmark-person me-1"></i>Dossier</span>` : ''}
+            ${item.dossier_type ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 10px;"><i class="bi bi-person-vcard me-1"></i>${item.dossier_type === 'child' ? 'Profile' : 'Details'}</span>` : ''}
             ${item.badge ? `<span class="badge ${item.badge_class || 'bg-light text-secondary border'}" style="font-size: 10.5px;">${escapeHtml(item.badge)}</span>` : ''}
             <i class="bi bi-chevron-right text-muted small"></i>
           </div>
@@ -656,7 +656,7 @@ function renderDashboardResults(categories, query) {
             </div>
           </div>
           <div class="d-flex align-items-center gap-1 flex-shrink-0">
-            ${item.dossier_type ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 9.5px;"><i class="bi bi-file-earmark-person me-1"></i>Dossier</span>` : ''}
+            ${item.dossier_type ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 9.5px;"><i class="bi bi-person-vcard me-1"></i>${item.dossier_type === 'child' ? 'Profile' : 'Details'}</span>` : ''}
             ${item.badge ? `<span class="badge ${item.badge_class || 'bg-light text-secondary border'}" style="font-size: 10px;">${escapeHtml(item.badge)}</span>` : ''}
             <i class="bi bi-chevron-right text-muted" style="font-size:11px;"></i>
           </div>
@@ -824,13 +824,13 @@ async function openDossier(type, id, pushHistory = true) {
   const bodyEl = document.getElementById('dossierModalBody');
   const newTabLink = document.getElementById('dossierNewTabLink');
 
-  if (badgeEl) badgeEl.innerText = `${type.toUpperCase()} DOSSIER`;
+  if (badgeEl) badgeEl.innerText = type === 'child' ? 'CHILD PROFILE' : `${type.toUpperCase()} DETAILS`;
   if (titleEl) titleEl.innerText = `Loading ${type}...`;
   if (bodyEl) {
     bodyEl.innerHTML = `
       <div class="d-flex flex-column align-items-center justify-content-center py-5 text-muted">
         <div class="spinner-border mb-3" style="color: #AC2B31; width: 2.5rem; height: 2.5rem;" role="status"></div>
-        <div class="fw-bold fs-6 text-dark">Fetching Complete Dossier...</div>
+        <div class="fw-bold fs-6 text-dark">Loading Full ${type === 'child' ? 'Profile' : 'Details'}...</div>
         <small class="text-muted mt-1">Retrieving official profile, metrics, and logs</small>
       </div>`;
   }
@@ -841,10 +841,10 @@ async function openDossier(type, id, pushHistory = true) {
       const errData = await res.json().catch(() => ({}));
       let msg = errData.detail;
       if (!msg) {
-        if (res.status === 403) msg = 'You do not have permission to view this dossier.';
+        if (res.status === 403) msg = 'You do not have permission to view these details.';
         else if (res.status === 404) msg = 'Record not found.';
-        else if (res.status >= 500) msg = 'Server error while generating dossier. Please try again.';
-        else msg = 'Failed to load dossier';
+        else if (res.status >= 500) msg = 'Server error while loading details. Please try again.';
+        else msg = 'Failed to load details';
       }
       throw new Error(msg);
     }
@@ -865,14 +865,14 @@ async function openDossier(type, id, pushHistory = true) {
       bodyEl.innerHTML = `
         <div class="text-center py-5">
           <i class="bi bi-exclamation-triangle-fill text-danger fs-1 d-block mb-2"></i>
-          <h6 class="fw-bold text-dark mb-1">Dossier Unavailable</h6>
+          <h6 class="fw-bold text-dark mb-1">Details Unavailable</h6>
           <p class="text-muted small mb-3">${escapeHtml(err.message)}</p>
           <button type="button" class="btn btn-sm btn-outline-primary" onclick="openDossier('${type}', ${id}, false)">
             <i class="bi bi-arrow-clockwise me-1"></i>Try Again
           </button>
         </div>`;
     }
-    if (titleEl) titleEl.innerText = 'Error Loading Dossier';
+    if (titleEl) titleEl.innerText = 'Error Loading Details';
   }
 }
 
@@ -904,7 +904,7 @@ function renderChildDossierModal(c) {
   const bodyEl = document.getElementById('dossierModalBody');
 
   if (titleEl) titleEl.innerText = `${c.name} (${c.child_code})`;
-  if (badgeEl) badgeEl.innerText = 'CHILD DOSSIER';
+  if (badgeEl) badgeEl.innerText = 'CHILD PROFILE';
 
   let photoHtml = c.face_photo
     ? `<img src="${c.face_photo}" class="rounded-4 shadow-sm" style="width: 86px; height: 86px; object-fit: cover; border: 3px solid #AC2B31;" alt="" onerror="this.onerror=null; this.src='/static/img/avatar-placeholder.svg';">`
@@ -993,7 +993,7 @@ function renderChildDossierModal(c) {
             <small class="text-muted" style="font-size:11px;">Bal Mandal:</small>
             ${c.bal_mandal && c.bal_mandal.id ? `
               <div class="mt-1">
-                <a href="javascript:void(0)" onclick="openDossier('mandal', ${c.bal_mandal.id})" class="fw-bold text-primary text-decoration-none" title="Open Bal Mandal Dossier">
+                <a href="javascript:void(0)" onclick="openDossier('mandal', ${c.bal_mandal.id})" class="fw-bold text-primary text-decoration-none" title="View Bal Mandal Details">
                   <i class="bi bi-diagram-3-fill me-1"></i>${escapeHtml(c.bal_mandal.name)} <i class="bi bi-box-arrow-up-right ms-1" style="font-size:10px;"></i>
                 </a>
                 <span class="badge bg-white text-dark border ms-1" style="font-size:10px;">${escapeHtml(c.bal_mandal.weekday)}</span>
@@ -1004,7 +1004,7 @@ function renderChildDossierModal(c) {
             <small class="text-muted" style="font-size:11px;">Parent Branch:</small>
             ${c.branch && c.branch.id ? `
               <div class="mt-1">
-                <a href="javascript:void(0)" onclick="openDossier('branch', ${c.branch.id})" class="fw-bold text-primary text-decoration-none" title="Open Branch Dossier">
+                <a href="javascript:void(0)" onclick="openDossier('branch', ${c.branch.id})" class="fw-bold text-primary text-decoration-none" title="View Branch Details">
                   <i class="bi bi-building-fill me-1"></i>${escapeHtml(c.branch.name)} (${escapeHtml(c.branch.city)}) <i class="bi bi-box-arrow-up-right ms-1" style="font-size:10px;"></i>
                 </a>
               </div>
@@ -1059,7 +1059,7 @@ function renderMandalDossierModal(m) {
   const bodyEl = document.getElementById('dossierModalBody');
 
   if (titleEl) titleEl.innerText = `${m.name} — Bal Mandal`;
-  if (badgeEl) badgeEl.innerText = 'BAL MANDAL DOSSIER';
+  if (badgeEl) badgeEl.innerText = 'BAL MANDAL DETAILS';
 
   let childrenRows = '';
   if (m.children && m.children.length > 0) {
@@ -1178,7 +1178,7 @@ function renderMandalDossierModal(m) {
     <div class="border rounded-3 overflow-hidden mb-3">
       <div class="p-2 px-3 bg-white border-bottom d-flex justify-content-between align-items-center">
         <span class="fw-bold small text-dark"><i class="bi bi-people-fill text-primary me-1"></i>Enrolled Children (${m.children ? m.children.length : 0})</span>
-        <small class="text-muted" style="font-size:11px;">Click name to open child dossier</small>
+        <small class="text-muted" style="font-size:11px;">Click name to view child profile</small>
       </div>
       <div class="table-responsive" style="max-height: 240px;">
         <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12px;">
@@ -1217,7 +1217,7 @@ function renderBranchDossierModal(b) {
   const bodyEl = document.getElementById('dossierModalBody');
 
   if (titleEl) titleEl.innerText = `${b.name} (${b.code}) — Branch`;
-  if (badgeEl) badgeEl.innerText = 'BRANCH DOSSIER';
+  if (badgeEl) badgeEl.innerText = 'BRANCH DETAILS';
 
   let mandalsRows = '';
   if (b.mandals && b.mandals.length > 0) {
@@ -1293,7 +1293,7 @@ function renderBranchDossierModal(b) {
     <div class="border rounded-3 overflow-hidden">
       <div class="p-2 px-3 bg-white border-bottom d-flex justify-content-between align-items-center">
         <span class="fw-bold small text-dark"><i class="bi bi-diagram-3-fill text-primary me-1"></i>Bal Mandals Breakdown (${b.mandals ? b.mandals.length : 0})</span>
-        <small class="text-muted" style="font-size:11px;">Click name to open Bal Mandal dossier</small>
+        <small class="text-muted" style="font-size:11px;">Click name to view Bal Mandal details</small>
       </div>
       <div class="table-responsive" style="max-height: 280px;">
         <table class="table table-sm table-hover align-middle mb-0" style="font-size: 12px;">

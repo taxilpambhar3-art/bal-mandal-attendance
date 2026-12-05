@@ -363,7 +363,7 @@
         {% set s = r.sanchalak %}
         <tr>
           <td>
-            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ r.mandal.id }})" class="fw-bold text-primary text-decoration-none dossier-link" title="Open Bal Mandal Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ r.mandal.id }})" class="fw-bold text-primary text-decoration-none dossier-link" title="View Bal Mandal Details">
               <i class="bi bi-diagram-3-fill me-1"></i>{{ r.mandal.name }}
             </a>
             <small class="text-muted d-block font-monospace">ID: #{{ r.mandal.id }}</small>
@@ -401,8 +401,8 @@
           </td>
           <td class="text-end">
             <div class="btn-group btn-group-sm">
-              <a href="javascript:void(0)" onclick="openDossier('mandal', {{ r.mandal.id }})" class="btn btn-outline-danger" title="Open Bal Mandal Dossier">
-                <i class="bi bi-file-earmark-person me-1"></i>Dossier
+              <a href="javascript:void(0)" onclick="openDossier('mandal', {{ r.mandal.id }})" class="btn btn-outline-danger" title="View Bal Mandal Details">
+                <i class="bi bi-info-circle me-1"></i>Details
               </a>
               <a href="/branch-admin/children?mandal_id={{ r.mandal.id }}" class="btn btn-outline-secondary" title="View Children">
                 <i class="bi bi-people me-1"></i>Children

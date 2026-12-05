@@ -37,7 +37,7 @@
           <td><span class="badge badge-soft-secondary">W{{ a.week_number }}</span></td>
           <td>{{ format_dt(a.scanned_at) }}</td>
           <td class="fw-semibold">
-            <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" class="dossier-link text-dark" title="Open Child Dossier">
+            <a href="javascript:void(0)" onclick="openDossier('child', {{ a.child.id }})" class="dossier-link text-dark" title="View Child Profile">
               {{ a.child.name }}
             </a>
             <small class="text-muted font-monospace">({{ a.child.child_code }})</small>

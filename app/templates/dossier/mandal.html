@@ -1,5 +1,5 @@
 {% extends "partials/shell.html" %}
-{% block title %}{{ mandal.name }} — Bal Mandal Dossier{% endblock %}
+{% block title %}{{ mandal.name }} — Bal Mandal Details{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
   <div>
@@ -16,7 +16,7 @@
     </nav>
     <div class="d-flex align-items-center gap-2">
       <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 font-monospace">
-        <i class="bi bi-diagram-3-fill me-1"></i>BAL MANDAL DOSSIER
+        <i class="bi bi-diagram-3-fill me-1"></i>BAL MANDAL DETAILS
       </span>
       <h5 class="fw-bold mb-0 text-dark">{{ mandal.name }}</h5>
       {% if mandal.is_active %}
@@ -43,7 +43,7 @@
     </a>
     {% endif %}
     <button type="button" class="btn btn-outline-dark btn-sm fw-semibold shadow-sm" onclick="window.print()">
-      <i class="bi bi-printer me-1"></i>Print Dossier
+      <i class="bi bi-printer me-1"></i>Print Details
     </button>
     <a href="javascript:history.back()" class="btn btn-light btn-sm fw-semibold border shadow-sm">
       <i class="bi bi-arrow-left me-1"></i>Back
@@ -151,7 +151,7 @@
       <h6 class="fw-bold mb-0 text-dark">
         <i class="bi bi-person-hearts text-danger me-2"></i>Enrolled Children in {{ mandal.name }}
       </h6>
-      <small class="text-muted">Click any child's name to view their complete dossier</small>
+      <small class="text-muted">Click any child's name to view their full profile</small>
     </div>
     <span class="badge badge-soft-primary fw-bold">{{ children|length }} Children</span>
   </div>
@@ -167,7 +167,7 @@
           <th>Guardian Contact</th>
           <th>Bus</th>
           <th>Face Status</th>
-          <th class="text-end">Dossier Action</th>
+          <th class="text-end">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -228,7 +228,7 @@
           </td>
           <td class="text-end">
             <a href="/dossier/child/{{ c.id }}" class="btn btn-outline-primary btn-sm py-1 px-2 fw-semibold">
-              <i class="bi bi-file-earmark-person me-1"></i>View Dossier
+              <i class="bi bi-person-vcard me-1"></i>View Profile
             </a>
           </td>
         </tr>
