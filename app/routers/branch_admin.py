@@ -16,6 +16,7 @@ from ..deps import role_required, safe_int
 from ..face_matcher import compare_face_photos
 from ..models import Attendance, BalMandal, BusRoute, Child, Event, User
 from ..report_utils import compute_multi_month_summary
+from ..settings_utils import check_child_scan_cooldown, format_cooldown_label, get_scan_cooldown_minutes
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
 from ..child_utils import STANDARDS, parse_dob_strict, promote_standard, validate_child_form_data
 
@@ -866,6 +867,8 @@ def face_scan_view(
     present_ids = {a.child_id for a in today_list}
     pending = [c for c in children if c.id not in present_ids]
     selected_mandal = db.get(BalMandal, m_id) if m_id else None
+    cooldown_minutes = get_scan_cooldown_minutes(db)
+    cooldown_label = format_cooldown_label(cooldown_minutes)
 
     return templates.TemplateResponse(
         "branch_admin/face_scan.html",
@@ -879,6 +882,8 @@ def face_scan_view(
             children=children,
             pending=pending,
             event=event,
+            cooldown_minutes=cooldown_minutes,
+            cooldown_label=cooldown_label,
         ),
     )
 
@@ -1016,33 +1021,15 @@ def face_scan_submit(
                 "message": match_result["message"],
             })
 
-    # 12-Hour Cooldown Verification: A child marked present cannot be scanned again within 12 hours
-    cooldown_limit = ist_now() - timedelta(hours=12)
-    recent_att = (
-        db.query(Attendance)
-        .filter(
-            Attendance.child_id == child.id,
-            Attendance.status == "present",
-            Attendance.scanned_at >= cooldown_limit,
-        )
-        .order_by(Attendance.scanned_at.desc())
-        .first()
-    )
-    if recent_att:
-        now = ist_now()
-        next_allowed = recent_att.scanned_at + timedelta(hours=12)
-        remaining = next_allowed - now
-        hours_left = max(0, int(remaining.total_seconds() // 3600))
-        mins_left = max(0, int((remaining.total_seconds() % 3600) // 60))
-        remaining_str = f"{hours_left}h {mins_left}m" if hours_left > 0 else f"{mins_left}m"
-        next_time_str = next_allowed.strftime("%I:%M %p")
-        scanned_time_str = recent_att.scanned_at.strftime("%I:%M %p")
-        cooldown_msg = f"{child.name} is already marked present! 12-hour cooldown active. Next scan allowed in {remaining_str} (at {next_time_str})."
-
+    # Configurable Cooldown Verification (default 2 hours, set by Super Admin)
+    cooldown_info = check_child_scan_cooldown(db, child.id, child.name)
+    if cooldown_info:
         return JSONResponse({
             "success": False,
             "is_match": True,
             "cooldown_active": True,
+            "cooldown_label": cooldown_info["cooldown_label"],
+            "cooldown_short": cooldown_info["cooldown_short"],
             "confidence": match_result["confidence"],
             "child": {
                 "id": child.id,
@@ -1051,10 +1038,10 @@ def face_scan_submit(
                 "face_photo": child.face_photo,
             },
             "live_photo": live_photo_name,
-            "last_scanned_at": scanned_time_str,
-            "next_scan_time": next_time_str,
-            "remaining_time": remaining_str,
-            "message": cooldown_msg,
+            "last_scanned_at": cooldown_info["last_scanned_at"],
+            "next_scan_time": cooldown_info["next_scan_time"],
+            "remaining_time": cooldown_info["remaining_time"],
+            "message": cooldown_info["message"],
         })
 
     # Record attendance
@@ -1167,19 +1154,9 @@ def manual_attendance_submit(
     if not child or child.bal_mandal_id not in bm_ids:
         return RedirectResponse("/branch-admin/face-scan", status_code=303)
 
-    # 12-Hour Cooldown Verification
-    cooldown_limit = ist_now() - timedelta(hours=12)
-    recent_att = (
-        db.query(Attendance)
-        .filter(
-            Attendance.child_id == child.id,
-            Attendance.status == "present",
-            Attendance.scanned_at >= cooldown_limit,
-        )
-        .order_by(Attendance.scanned_at.desc())
-        .first()
-    )
-    if recent_att:
+    # Configurable Cooldown Verification
+    cooldown_info = check_child_scan_cooldown(db, child.id, child.name)
+    if cooldown_info:
         return RedirectResponse("/branch-admin/face-scan?cooldown=1", status_code=303)
 
     week = current_week_info()

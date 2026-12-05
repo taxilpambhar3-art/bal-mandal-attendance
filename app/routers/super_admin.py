@@ -14,6 +14,7 @@ from ..database import get_db, UPLOAD_DIR
 from ..deps import role_required, safe_int
 from ..models import Attendance, BalMandal, Branch, BusRoute, Child, Event, User
 from ..report_utils import compute_multi_month_summary
+from ..settings_utils import format_cooldown_label, get_scan_cooldown_minutes, set_scan_cooldown_minutes
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
 from ..child_utils import STANDARDS, promote_standard, parse_dob_strict, validate_child_form_data
 
@@ -224,6 +225,9 @@ def dashboard(
             db.rollback()
             featured_event_stats = None
 
+    cooldown_minutes = get_scan_cooldown_minutes(db)
+    cooldown_label = format_cooldown_label(cooldown_minutes)
+
     return templates.TemplateResponse(
         "super_admin/dashboard.html",
         _ctx(
@@ -245,6 +249,8 @@ def dashboard(
             featured_event_stats=featured_event_stats,
             branches=branches,
             all_mandals=all_mandals,
+            cooldown_minutes=cooldown_minutes,
+            cooldown_label=cooldown_label,
         ),
     )
 
@@ -1713,6 +1719,54 @@ def event_attendance_view(
             total_children=total_children,
         ),
     )
+
+
+@router.get("/settings")
+def settings_page(
+    request: Request,
+    user: User = Depends(role_required("super_admin")),
+    db: Session = Depends(get_db),
+):
+    cooldown_minutes = get_scan_cooldown_minutes(db)
+    cooldown_label = format_cooldown_label(cooldown_minutes)
+    hours_val, mins_val = divmod(cooldown_minutes, 60)
+    return templates.TemplateResponse(
+        "super_admin/settings.html",
+        _ctx(
+            request,
+            user,
+            active="settings",
+            cooldown_minutes=cooldown_minutes,
+            cooldown_label=cooldown_label,
+            hours_val=hours_val,
+            mins_val=mins_val,
+        ),
+    )
+
+
+@router.post("/settings/cooldown")
+def update_scan_cooldown(
+    request: Request,
+    user: User = Depends(role_required("super_admin")),
+    db: Session = Depends(get_db),
+    hours: str = Form("0"),
+    minutes: str = Form("0"),
+    cooldown_minutes: str | None = Form(None),
+    next_url: str = Form("/super-admin/settings"),
+):
+    if cooldown_minutes is not None and cooldown_minutes.strip() != "":
+        total_mins = safe_int(cooldown_minutes)
+        if total_mins is None:
+            total_mins = 120
+    else:
+        hrs_val = max(0, safe_int(hours) or 0)
+        mins_val = max(0, safe_int(minutes) or 0)
+        total_mins = hrs_val * 60 + mins_val
+
+    set_scan_cooldown_minutes(db, total_mins)
+    redirect_to = next_url if next_url and next_url.startswith("/super-admin/") else "/super-admin/settings"
+    sep = "&" if "?" in redirect_to else "?"
+    return RedirectResponse(f"{redirect_to}{sep}cooldown_saved=1", status_code=303)
 
 
 

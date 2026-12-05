@@ -6,7 +6,7 @@
 <div class="alert alert-warning shadow-sm mb-3 d-flex align-items-center">
   <i class="bi bi-clock-history fs-4 me-2 flex-shrink-0 text-warning"></i>
   <div>
-    <b>12-Hour Cooldown Active:</b> Attendance for {{ child.name }} was already recorded today{% if att and att.scanned_at %} at {{ att.scanned_at.strftime('%I:%M %p') }}{% endif %}. Duplicate attendance cannot be submitted within 12 hours.
+    <b>{{ cooldown_label or '2 Hours' }} Cooldown Active:</b> Attendance for {{ child.name }} was already recorded today{% if att and att.scanned_at %} at {{ att.scanned_at.strftime('%I:%M %p') }}{% endif %}. Duplicate attendance cannot be submitted within {{ cooldown_label or '2 Hours' }}.
   </div>
 </div>
 {% endif %}

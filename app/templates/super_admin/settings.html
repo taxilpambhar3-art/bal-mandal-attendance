@@ -1,0 +1,157 @@
+{% extends "partials/shell.html" %}
+{% block title %}Face Scan Timer Settings — Super Admin{% endblock %}
+{% block sidenav %}{% include "super_admin/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+  <div>
+    <h1 class="h5 fw-bold mb-1 text-dark">
+      <i class="bi bi-clock-history text-primary me-2"></i>Face Scan Cooldown Timer (Super Admin Only)
+    </h1>
+    <small class="text-muted">
+      Control how long the scanner waits before allowing the same verified child to be scanned again.
+    </small>
+  </div>
+  <a href="/super-admin/dashboard" class="btn btn-outline-secondary btn-sm fw-semibold">
+    <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+  </a>
+</div>
+
+{% if request.query_params.get('cooldown_saved') %}
+<div class="alert alert-success alert-dismissible fade show shadow-sm mb-4 d-flex align-items-center" role="alert">
+  <i class="bi bi-check-circle-fill fs-5 me-2"></i>
+  <div>
+    <strong>Saved!</strong> Face scan re-scan cooldown timer is now set to <strong>{{ cooldown_label }}</strong> across all Branch Admin &amp; Sanchalak scanners.
+  </div>
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="panel p-4 bg-white border rounded-3 shadow-sm">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-3 border-bottom">
+        <div>
+          <h2 class="h6 fw-bold mb-0 text-dark">Re-Scan Lock Duration</h2>
+          <small class="text-muted">Applies statewide to all face scan kiosks and manual scan overrides</small>
+        </div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 fw-bold" style="font-size: 13px;">
+          <i class="bi bi-stopwatch me-1"></i>Current: {{ cooldown_label }}
+        </span>
+      </div>
+
+      <form method="post" action="/super-admin/settings/cooldown" id="cooldownSettingsForm">
+        <input type="hidden" name="next_url" value="/super-admin/settings">
+
+        <div class="mb-3">
+          <label class="form-label fw-bold small text-secondary mb-2">Quick Presets</label>
+          <div class="d-flex flex-wrap gap-2">
+            {% set presets = [
+              (0, 'Off (Allow Immediate)'),
+              (15, '15 Mins'),
+              (30, '30 Mins'),
+              (60, '1 Hour'),
+              (120, '2 Hours (Default)'),
+              (240, '4 Hours'),
+              (360, '6 Hours'),
+              (720, '12 Hours'),
+              (1440, '24 Hours')
+            ] %}
+            {% for p_mins, p_label in presets %}
+            <button type="button"
+                    class="btn btn-sm fw-semibold preset-timer-btn {{ 'btn-primary' if cooldown_minutes == p_mins else 'btn-outline-secondary' }}"
+                    data-mins="{{ p_mins }}"
+                    onclick="applyCooldownPreset({{ p_mins }})">
+              {{ p_label }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="row g-3 my-2 p-3 rounded-3 bg-light border">
+          <div class="col-sm-6">
+            <label for="cooldownHoursInput" class="form-label fw-bold small text-secondary">Hours</label>
+            <div class="input-group">
+              <input type="number" id="cooldownHoursInput" name="hours" class="form-control fw-bold" min="0" max="168" value="{{ hours_val }}" oninput="updateCooldownPreview()" required>
+              <span class="input-group-text">hr</span>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <label for="cooldownMinutesInput" class="form-label fw-bold small text-secondary">Minutes</label>
+            <div class="input-group">
+              <input type="number" id="cooldownMinutesInput" name="minutes" class="form-control fw-bold" min="0" max="59" value="{{ mins_val }}" oninput="updateCooldownPreview()" required>
+              <span class="input-group-text">min</span>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="small text-muted d-flex align-items-center gap-2">
+              <i class="bi bi-info-circle-fill text-primary"></i>
+              <span>Active setting preview: <strong id="cooldownPreviewText" class="text-dark">{{ cooldown_label }}</strong> (<span id="cooldownTotalMins">{{ cooldown_minutes }}</span> minutes)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" onclick="applyCooldownPreset(120)">
+            Reset to Default (2 Hours)
+          </button>
+          <button type="submit" class="btn btn-primary fw-semibold px-4">
+            <i class="bi bi-check-circle-fill me-1"></i>Save Scan Timer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel p-4 bg-white border rounded-3 shadow-sm h-100">
+      <h2 class="h6 fw-bold text-dark mb-3">
+        <i class="bi bi-shield-lock-fill text-danger me-2"></i>How Re-Scan Protection Works
+      </h2>
+      <ul class="small text-muted ps-3 mb-3 d-flex flex-column gap-2">
+        <li><b>First Scan Verified:</b> When a child's face matches during attendance, they are marked <b>Present</b> with the scan timestamp.</li>
+        <li><b>Second Scan Blocked:</b> If the same child steps in front of the camera again before the timer expires, the kiosk displays an <b>Already Verified / Cooldown</b> message showing how much time remains and the exact next allowed scan time.</li>
+        <li><b>Automatic Unlock After Timer:</b> Once the configured timer (default <b>2 Hours</b>) finishes, the child can be scanned again normally.</li>
+        <li><b>Super Admin Exclusive Control:</b> Neither Branch Admins nor Sanchalaks can alter or bypass this timer.</li>
+      </ul>
+      <div class="p-3 rounded-3 bg-light border small text-dark">
+        <i class="bi bi-lightbulb-fill text-warning me-1"></i>
+        <b>Tip:</b> Set to <b>0 hours 0 mins</b> if you ever want to temporarily turn off duplicate scan cooldown during testing.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function formatPreview(totalMins) {
+  if (totalMins <= 0) return 'Disabled (Off)';
+  const hrs = Math.floor(totalMins / 60);
+  const rem = totalMins % 60;
+  if (hrs > 0 && rem > 0) return hrs + 'h ' + rem + 'm';
+  if (hrs > 0) return hrs === 1 ? '1 Hour' : hrs + ' Hours';
+  return rem === 1 ? '1 Min' : rem + ' Mins';
+}
+
+function updateCooldownPreview() {
+  const h = Math.max(0, parseInt(document.getElementById('cooldownHoursInput').value || '0', 10));
+  const m = Math.max(0, Math.min(59, parseInt(document.getElementById('cooldownMinutesInput').value || '0', 10)));
+  const total = Math.min(10080, h * 60 + m);
+  document.getElementById('cooldownPreviewText').innerText = formatPreview(total);
+  document.getElementById('cooldownTotalMins').innerText = total;
+  document.querySelectorAll('.preset-timer-btn').forEach(btn => {
+    const bm = parseInt(btn.getAttribute('data-mins'), 10);
+    btn.classList.toggle('btn-primary', bm === total);
+    btn.classList.toggle('btn-outline-secondary', bm !== total);
+  });
+}
+
+function applyCooldownPreset(totalMins) {
+  const hrs = Math.floor(totalMins / 60);
+  const rem = totalMins % 60;
+  document.getElementById('cooldownHoursInput').value = hrs;
+  document.getElementById('cooldownMinutesInput').value = rem;
+  updateCooldownPreview();
+}
+</script>
+{% endblock %}

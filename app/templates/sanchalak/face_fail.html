@@ -8,10 +8,10 @@
   </div>
   <div>
     <h6 class="fw-bold mb-0 {% if cooldown_active %}text-warning{% else %}text-danger{% endif %}">
-      {% if cooldown_active %}Attendance Cooldown Active (12 Hours){% else %}Attendance Failed — Face Mismatch{% endif %}
+      {% if cooldown_active %}Attendance Cooldown Active ({{ cooldown_label or '2 Hours' }}){% else %}Attendance Failed — Face Mismatch{% endif %}
     </h6>
     <small class="text-muted">
-      {% if cooldown_active %}Child already marked present within 12 hours · Scan Locked{% else %}Scanned face does not match enrolled photo · Attendance Not Marked{% endif %}
+      {% if cooldown_active %}Child already marked present within {{ cooldown_label or '2 Hours' }} · Scan Locked{% else %}Scanned face does not match enrolled photo · Attendance Not Marked{% endif %}
     </small>
   </div>
 </div>
@@ -143,7 +143,7 @@
         </form>
         {% else %}
         <div class="text-center p-2 rounded-2 bg-light border text-muted small">
-          <i class="bi bi-shield-lock me-1"></i>Manual override unavailable during 12-hour cooldown
+          <i class="bi bi-shield-lock me-1"></i>Manual override unavailable during {{ cooldown_label or '2 Hours' }} cooldown
         </div>
         {% endif %}
         {% endif %}

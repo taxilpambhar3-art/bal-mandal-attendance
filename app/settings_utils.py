@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+from datetime import timedelta
+from sqlalchemy.orm import Session
+
+from .models import AppSetting, Attendance
+from .weeks import ist_now
+
+SCAN_COOLDOWN_KEY = "scan_cooldown_minutes"
+DEFAULT_SCAN_COOLDOWN_MINUTES = 120  # 2 hours default
+MAX_SCAN_COOLDOWN_MINUTES = 10080  # 7 days max (168 hours)
+
+
+def get_scan_cooldown_minutes(db: Session) -> int:
+    """Return configured face-scan re-scan cooldown duration in minutes (default: 120 = 2 hours)."""
+    setting = db.get(AppSetting, SCAN_COOLDOWN_KEY)
+    if setting and setting.value is not None:
+        try:
+            val = int(str(setting.value).strip())
+            return max(0, min(MAX_SCAN_COOLDOWN_MINUTES, val))
+        except (ValueError, TypeError):
+            pass
+    return DEFAULT_SCAN_COOLDOWN_MINUTES
+
+
+def set_scan_cooldown_minutes(db: Session, minutes: int) -> int:
+    """Persist the Super-Admin-configured face-scan cooldown timer in minutes."""
+    clamped = max(0, min(MAX_SCAN_COOLDOWN_MINUTES, int(minutes)))
+    setting = db.get(AppSetting, SCAN_COOLDOWN_KEY)
+    now = ist_now()
+    if setting:
+        setting.value = str(clamped)
+        setting.updated_at = now
+    else:
+        db.add(AppSetting(key=SCAN_COOLDOWN_KEY, value=str(clamped), updated_at=now))
+    db.commit()
+    return clamped
+
+
+def format_cooldown_label(minutes: int) -> str:
+    """Return human-readable label like '2 Hours', '1h 30m', '30 Mins', or 'Disabled (Off)'."""
+    m = max(0, int(minutes))
+    if m == 0:
+        return "Disabled (Off)"
+    hrs, rem = divmod(m, 60)
+    if hrs and rem:
+        return f"{hrs}h {rem}m"
+    if hrs:
+        return "1 Hour" if hrs == 1 else f"{hrs} Hours"
+    return "1 Min" if rem == 1 else f"{rem} Mins"
+
+
+def format_cooldown_short(minutes: int) -> str:
+    """Return compact label like '2h', '1h 30m', '30m', or 'Off'."""
+    m = max(0, int(minutes))
+    if m == 0:
+        return "Off"
+    hrs, rem = divmod(m, 60)
+    if hrs and rem:
+        return f"{hrs}h {rem}m"
+    if hrs:
+        return f"{hrs}h"
+    return f"{rem}m"
+
+
+def check_child_scan_cooldown(db: Session, child_id: int, child_name: str = "") -> dict | None:
+    """
+    Check if the child has a verified present scan within the configured cooldown timer.
+    Returns cooldown details dict if active, or None if scanning is allowed (or disabled).
+    """
+    cooldown_mins = get_scan_cooldown_minutes(db)
+    if cooldown_mins <= 0:
+        return None
+
+    now = ist_now()
+    cooldown_limit = now - timedelta(minutes=cooldown_mins)
+    recent_att = (
+        db.query(Attendance)
+        .filter(
+            Attendance.child_id == child_id,
+            Attendance.status == "present",
+            Attendance.scanned_at >= cooldown_limit,
+        )
+        .order_by(Attendance.scanned_at.desc())
+        .first()
+    )
+    if not recent_att:
+        return None
+
+    next_allowed = recent_att.scanned_at + timedelta(minutes=cooldown_mins)
+    remaining = max(timedelta(0), next_allowed - now)
+    total_secs = int(remaining.total_seconds())
+    hours_left = total_secs // 3600
+    mins_left = (total_secs % 3600) // 60
+    secs_left = total_secs % 60
+    if hours_left > 0:
+        remaining_str = f"{hours_left}h {mins_left}m"
+    elif mins_left > 0:
+        remaining_str = f"{mins_left}m"
+    else:
+        remaining_str = f"{secs_left}s"
+
+    next_time_str = next_allowed.strftime("%I:%M %p")
+    scanned_time_str = recent_att.scanned_at.strftime("%I:%M %p")
+    label = format_cooldown_label(cooldown_mins)
+    short_label = format_cooldown_short(cooldown_mins)
+    prefix = f"{child_name} is already marked present!" if child_name else "Child is already marked present!"
+    message = (
+        f"{prefix} {label} scan cooldown active. "
+        f"Next scan allowed in {remaining_str} (at {next_time_str})."
+    )
+    return {
+        "recent_att": recent_att,
+        "cooldown_minutes": cooldown_mins,
+        "cooldown_label": label,
+        "cooldown_short": short_label,
+        "last_scanned_at": scanned_time_str,
+        "next_scan_time": next_time_str,
+        "remaining_time": remaining_str,
+        "message": message,
+    }

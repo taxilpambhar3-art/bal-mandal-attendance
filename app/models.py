@@ -302,3 +302,11 @@ class BusRoute(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now)
 
     branch = relationship("Branch", foreign_keys=[branch_id])
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now, onupdate=ist_now)

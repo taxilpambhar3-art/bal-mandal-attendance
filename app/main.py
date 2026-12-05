@@ -15,7 +15,7 @@ from datetime import date
 from .auth import ROLE_HOME, ROLE_LABEL, ROLE_THEME, heal_password_hashes
 from .database import Base, SessionLocal, engine, DATA_DIR
 from .deps import AuthRedirect
-from .models import Attendance, BalMandal, Branch, Child, Event, StoredPhoto, User
+from .models import AppSetting, Attendance, BalMandal, Branch, Child, Event, StoredPhoto, User
 from .routers import auth, branch_admin, dossier, notifications, sanchalak, spotlight, super_admin
 from .seed import seed_if_empty
 from .weeks import current_week_info, format_dt, gujarati_month, ist_today, week_number_for
@@ -261,6 +261,11 @@ def on_startup():
                     notification_id INTEGER NOT NULL,
                     read_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
                 )""",
+                """CREATE TABLE IF NOT EXISTS app_settings (
+                    key VARCHAR(100) PRIMARY KEY,
+                    value VARCHAR(255) DEFAULT '',
+                    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                )""",
             ]
             for stmt in pg_stmts:
                 try:
@@ -275,6 +280,13 @@ def on_startup():
     db = SessionLocal()
     try:
         seed_if_empty(db)
+        try:
+            if not db.get(AppSetting, "scan_cooldown_minutes"):
+                db.add(AppSetting(key="scan_cooldown_minutes", value="120"))
+                db.commit()
+        except Exception as e:
+            db.rollback()
+            print("AppSetting default seed warning:", e)
         try:
             healed = heal_password_hashes(db)
             if healed:

@@ -73,6 +73,10 @@
       </select>
     </div>
 
+    <span class="badge bg-light text-dark border py-2 px-2" title="Set by Super Admin">
+      <i class="bi bi-clock-history text-warning me-1"></i>Re-scan Lock: <b>{{ cooldown_label }}</b>
+    </span>
+
     <span class="badge badge-soft-success py-2 px-3" id="cameraStatus">
       <i class="bi bi-circle-fill me-1" style="font-size:8px;"></i>Camera Active
     </span>
@@ -1381,6 +1385,7 @@
     const scoreBadge = document.getElementById('kioskFailScore');
 
     if (data && data.cooldown_active) {
+      const cdLabel = data.cooldown_label || '{{ cooldown_label or "2 Hours" }}';
       if (iconWrap) {
         iconWrap.className = 'rounded-circle d-flex align-items-center justify-content-center bg-warning text-dark mb-2 shadow';
       }
@@ -1389,11 +1394,11 @@
       }
       if (title) {
         title.className = 'fw-bold text-warning mb-1';
-        title.innerText = 'Attendance Cooldown (12 Hours)';
+        title.innerText = 'Attendance Cooldown (' + cdLabel + ')';
       }
       if (scoreBadge) {
         scoreBadge.className = 'badge bg-warning text-dark mb-3 px-3 py-1';
-        scoreBadge.innerHTML = '<i class="bi bi-shield-check me-1"></i>Face Verified · Cooldown: ' + (data.remaining_time || '12h') + ' left';
+        scoreBadge.innerHTML = '<i class="bi bi-shield-check me-1"></i>Face Verified · Next scan in ' + (data.remaining_time || cdLabel);
       }
     } else {
       if (iconWrap) {
