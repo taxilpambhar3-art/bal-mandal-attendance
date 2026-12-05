@@ -83,9 +83,24 @@
   <!-- Left Side: Camera & Live Scanner -->
   <div class="col-lg-7">
     <div class="panel">
+      <!-- Dedicated Camera Choice Segmented Control (Front / Rear) -->
+      <div class="mb-3 p-2 rounded-3 bg-light border d-flex align-items-center justify-content-between gap-2 flex-wrap" id="cameraChoiceBar">
+        <span class="small fw-bold text-dark d-flex align-items-center gap-1">
+          <i class="bi bi-camera-video-fill text-primary"></i>Camera Choice:
+        </span>
+        <div class="btn-group btn-group-sm shadow-sm" role="group" aria-label="Camera facing selection">
+          <button type="button" class="btn btn-outline-primary fw-bold" id="btnFrontCam" onclick="setCamFacing('user')">
+            <i class="bi bi-person-fill me-1"></i>Front (Selfie)
+          </button>
+          <button type="button" class="btn btn-primary fw-bold" id="btnRearCam" onclick="setCamFacing('environment')">
+            <i class="bi bi-camera-fill me-1"></i>Rear (Back Camera)
+          </button>
+        </div>
+      </div>
+
       <!-- Camera Viewport with Biometric HUD & Overlays -->
       <div class="camera-box position-relative" id="cameraContainer" style="background:#0b1120; border-radius:16px; overflow:hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
-        <video id="video" class="mirror-mode" autoplay playsinline webkit-playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+        <video id="video" autoplay playsinline webkit-playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
         <canvas id="canvas" style="display:none;"></canvas>
         <canvas id="motionCanvas" style="display:none;"></canvas>
 
@@ -110,7 +125,7 @@
         <div style="position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;z-index:5;">
           <div style="color:#fff;background:rgba(0,0,0,0.65);padding:4px 12px;border-radius:20px;font-size:11.5px;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.1);">
             <span class="spinner-grow spinner-grow-sm text-danger me-1" style="width:7px;height:7px;" role="status"></span>
-            <b>LIVE</b> <span class="text-white-50 ms-1">MIRROR CAM</span>
+            <b>LIVE</b> <span class="text-white-50 ms-1" id="camFacingHudLabel">REAR CAM</span>
           </div>
           <div class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill" id="hudModeBadge" style="font-size:11px;">
             ⚡ Auto Mode
@@ -336,8 +351,8 @@
           <button type="button" id="toggleCamBtn" class="btn btn-outline-danger fw-bold shadow-sm" onclick="toggleCamera()" title="Turn Camera Off">
             <i class="bi bi-camera-video-off-fill me-1" id="toggleCamIcon"></i><span id="toggleCamText">Camera Off</span>
           </button>
-          <button type="button" id="switchCamBtn" class="btn btn-outline-secondary" title="Switch Camera (Front / Back)">
-            <i class="bi bi-arrow-clockwise"></i>
+          <button type="button" id="switchCamBtn" class="btn btn-outline-secondary fw-semibold" title="Switch Camera (Front / Rear)">
+            <i class="bi bi-arrow-repeat me-1"></i><span id="switchCamBtnText">Front Cam</span>
           </button>
         </div>
       </form>
@@ -420,7 +435,7 @@
   const promptConfirmModal = document.getElementById('promptConfirmModal');
 
   let currentStream = null;
-  let useFacingMode = 'user';
+  let useFacingMode = 'environment'; // Rear (Back Camera) active by default for attendance
   let isAiModelLoaded = false;
   let isProcessing = false;
   let enrolledDescriptor = null;
@@ -557,16 +572,46 @@
     }
   }
 
-  // Start Camera with Mirror Mode support
+  function updateScanCamFacingUI() {
+    const btnFront = document.getElementById('btnFrontCam');
+    const btnRear = document.getElementById('btnRearCam');
+    const hudLabel = document.getElementById('camFacingHudLabel');
+    const switchText = document.getElementById('switchCamBtnText');
+    if (btnFront && btnRear) {
+      if (useFacingMode === 'user') {
+        btnFront.className = 'btn btn-primary fw-bold';
+        btnRear.className = 'btn btn-outline-primary fw-bold';
+      } else {
+        btnFront.className = 'btn btn-outline-primary fw-bold';
+        btnRear.className = 'btn btn-primary fw-bold';
+      }
+    }
+    if (hudLabel) {
+      hudLabel.textContent = useFacingMode === 'user' ? 'FRONT CAM' : 'REAR CAM';
+    }
+    if (switchText) {
+      switchText.textContent = useFacingMode === 'user' ? 'Rear Cam' : 'Front Cam';
+    }
+  }
+
+  window.setCamFacing = function(mode) {
+    if (useFacingMode === mode && isCameraOn) return;
+    useFacingMode = mode;
+    updateScanCamFacingUI();
+    startCamera();
+  };
+
+  // Start Camera with Rear Default & Mirror Mode for Front
   async function startCamera() {
     if (currentStream) {
       currentStream.getTracks().forEach(t => t.stop());
     }
+    updateScanCamFacingUI();
     try {
       const isMobile = window.innerWidth < 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       const constraints = {
         video: {
-          facingMode: useFacingMode,
+          facingMode: { ideal: useFacingMode },
           width: { ideal: isMobile ? 480 : 640 },
           height: { ideal: isMobile ? 640 : 480 }
         },
@@ -604,10 +649,11 @@
 
   startCamera();
 
-  switchCamBtn.addEventListener('click', () => {
-    useFacingMode = useFacingMode === 'user' ? 'environment' : 'user';
-    startCamera();
-  });
+  if (switchCamBtn) {
+    switchCamBtn.addEventListener('click', () => {
+      setCamFacing(useFacingMode === 'user' ? 'environment' : 'user');
+    });
+  }
 
   let mandalFaceMatcher = null;
   const MATCH_THRESHOLD = 0.58; // Calibrated: genuine matches 0.35 - 0.57; distinct faces > 0.62

@@ -99,9 +99,24 @@
   <!-- Left Side: Camera & Live Scanner Viewport -->
   <div class="col-lg-7">
     <div class="panel">
+      <!-- Dedicated Camera Choice Segmented Control (Front / Rear) -->
+      <div class="mb-3 p-2 rounded-3 bg-light border d-flex align-items-center justify-content-between gap-2 flex-wrap" id="cameraChoiceBar">
+        <span class="small fw-bold text-dark d-flex align-items-center gap-1">
+          <i class="bi bi-camera-video-fill text-primary"></i>Camera Choice:
+        </span>
+        <div class="btn-group btn-group-sm shadow-sm" role="group" aria-label="Camera facing selection">
+          <button type="button" class="btn btn-outline-primary fw-bold" id="btnFrontCam" onclick="setCamFacing('user')">
+            <i class="bi bi-person-fill me-1"></i>Front (Selfie)
+          </button>
+          <button type="button" class="btn btn-primary fw-bold" id="btnRearCam" onclick="setCamFacing('environment')">
+            <i class="bi bi-camera-fill me-1"></i>Rear (Back Camera)
+          </button>
+        </div>
+      </div>
+
       <!-- Camera Box with Biometric HUD and Instant Toast -->
       <div class="camera-box position-relative" id="cameraContainer" style="background:#0b1120; border-radius:16px; overflow:hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
-        <video id="video" class="mirror-mode" autoplay playsinline webkit-playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+        <video id="video" autoplay playsinline webkit-playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
         <canvas id="canvas" style="display:none;"></canvas>
         <canvas id="motionCanvas" style="display:none;"></canvas>
 
@@ -292,8 +307,8 @@
         <button type="button" id="toggleCamBtn" class="btn btn-outline-danger fw-bold shadow-sm" onclick="toggleCamera()" title="Turn Camera Off">
           <i class="bi bi-camera-video-off-fill me-1" id="toggleCamIcon"></i><span id="toggleCamText">Camera Off</span>
         </button>
-        <button type="button" class="btn btn-outline-secondary" id="switchCamBtn" title="Switch Camera (Front / Back)">
-          <i class="bi bi-arrow-clockwise"></i>
+        <button type="button" class="btn btn-outline-secondary fw-semibold" id="switchCamBtn" title="Switch Camera (Front / Rear)">
+          <i class="bi bi-arrow-repeat me-1"></i><span id="switchCamBtnText">Front Cam</span>
         </button>
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#manualAttModal">
           <i class="bi bi-pencil-square me-1"></i>List Mode
@@ -404,7 +419,7 @@
 
 <script>
 let videoStream = null;
-let useFacingMode = 'user';
+let useFacingMode = 'environment'; // Rear (Back Camera) active by default for attendance
 let isProcessing = false;
 let isAiModelLoaded = false;
 let branchFaceMatcher = null;
@@ -569,17 +584,43 @@ function updateCameraUI(isOn) {
   }
 }
 
+function updateScanCamFacingUI() {
+  const btnFront = document.getElementById('btnFrontCam');
+  const btnRear = document.getElementById('btnRearCam');
+  const switchText = document.getElementById('switchCamBtnText');
+  if (btnFront && btnRear) {
+    if (useFacingMode === 'user') {
+      btnFront.className = 'btn btn-primary fw-bold';
+      btnRear.className = 'btn btn-outline-primary fw-bold';
+    } else {
+      btnFront.className = 'btn btn-outline-primary fw-bold';
+      btnRear.className = 'btn btn-primary fw-bold';
+    }
+  }
+  if (switchText) {
+    switchText.textContent = useFacingMode === 'user' ? 'Rear Cam' : 'Front Cam';
+  }
+}
+
+window.setCamFacing = function(mode) {
+  if (useFacingMode === mode && isCameraOn) return;
+  useFacingMode = mode;
+  updateScanCamFacingUI();
+  startCamera();
+};
+
 async function startCamera() {
   if (videoStream) {
     videoStream.getTracks().forEach(t => t.stop());
   }
+  updateScanCamFacingUI();
   try {
     const isMobile = window.innerWidth < 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     videoStream = await navigator.mediaDevices.getUserMedia({
       video: {
         width: { ideal: isMobile ? 480 : 640 },
         height: { ideal: isMobile ? 640 : 480 },
-        facingMode: useFacingMode
+        facingMode: { ideal: useFacingMode }
       }
     });
     video.srcObject = videoStream;
@@ -616,8 +657,7 @@ async function startCamera() {
 
 if (switchCamBtn) {
   switchCamBtn.addEventListener('click', () => {
-    useFacingMode = useFacingMode === 'user' ? 'environment' : 'user';
-    startCamera();
+    setCamFacing(useFacingMode === 'user' ? 'environment' : 'user');
   });
 }
 
