@@ -9,9 +9,16 @@
     </h5>
     <small class="text-muted">Children under all Bal Mandals of {{ branch.name }} branch, face photos, and attendance tracking</small>
   </div>
-  <a href="/branch-admin/children/add" class="btn btn-warning btn-sm fw-bold shadow-sm">
-    <i class="bi bi-person-plus-fill me-1"></i>Enroll Child
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="/branch-admin/children/promote-standards" onsubmit="return confirm('Promote annual standards for all active children across {{ branch.name }} branch by 1 grade? (e.g., 5th -> 6th)');">
+      <button type="submit" class="btn btn-outline-success btn-sm fw-semibold shadow-sm">
+        <i class="bi bi-mortarboard-fill me-1"></i>Annual Standards Promotion
+      </button>
+    </form>
+    <a href="/branch-admin/children/add" class="btn btn-warning btn-sm fw-bold shadow-sm">
+      <i class="bi bi-person-plus-fill me-1"></i>Enroll Child
+    </a>
+  </div>
 </div>
 
 {% if request.query_params.get('updated') %}
@@ -33,6 +40,11 @@
 <div class="alert alert-success py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" style="font-size:13.5px;">
   <i class="bi bi-arrow-counterclockwise text-success fs-5 flex-shrink-0"></i>
   <div><b>Child Reactivated:</b> Child profile has been restored to active status with all past attendance history intact.</div>
+</div>
+{% elif request.query_params.get('promoted') %}
+<div class="alert alert-info py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" style="font-size:13.5px;">
+  <i class="bi bi-mortarboard-fill text-info fs-5 flex-shrink-0"></i>
+  <div><b>Annual Standards Promoted:</b> Successfully advanced grades for {{ request.query_params.get('promoted') }} active children across {{ branch.name }} branch!</div>
 </div>
 {% endif %}
 

@@ -952,19 +952,8 @@ def child_edit_submit(
 def promote_sanchalak_children_standards(
     request: Request,
     user: User = Depends(role_required("sanchalak")),
-    db: Session = Depends(get_db),
 ):
-    children = db.query(Child).filter(Child.bal_mandal_id == user.bal_mandal_id, Child.is_active.is_(True)).all()
-    count = 0
-    today = ist_today()
-    for c in children:
-        if c.standard:
-            c.standard = promote_standard(c.standard)
-            count += 1
-        if c.dob:
-            c.age = today.year - c.dob.year - ((today.month, today.day) < (c.dob.month, c.dob.day))
-    db.commit()
-    return RedirectResponse(f"/sanchalak/children?promoted={count}", status_code=303)
+    return RedirectResponse("/sanchalak/children?error=branch_admin_only", status_code=303)
 
 
 @router.post("/children/{child_id}/face")

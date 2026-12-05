@@ -746,6 +746,8 @@ def promote_branch_children_standards(
 ):
     mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).all()
     bm_ids = [m.id for m in mandals]
+    if not bm_ids:
+        return RedirectResponse("/branch-admin/children?promoted=0", status_code=303)
     children = db.query(Child).filter(Child.bal_mandal_id.in_(bm_ids), Child.is_active.is_(True)).all()
     count = 0
     today = ist_today()
