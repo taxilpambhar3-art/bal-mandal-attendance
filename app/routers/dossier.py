@@ -68,7 +68,7 @@ def api_child_dossier(
 
     # Scope check
     if not _check_scope(user, branch_id=branch.id if branch else None, bal_mandal_id=mandal.id if mandal else None):
-        raise HTTPException(status_code=403, detail="You do not have access to view this child's dossier")
+        raise HTTPException(status_code=403, detail="You do not have access to view this child's profile")
 
     # Attendance statistics
     total_records = db.query(func.count(Attendance.id)).filter(Attendance.child_id == child.id).scalar() or 0
@@ -205,7 +205,7 @@ def api_mandal_dossier(
 
     # Scope check
     if not _check_scope(user, branch_id=branch.id if branch else None, bal_mandal_id=mandal.id):
-        raise HTTPException(status_code=403, detail="You do not have access to view this Bal Mandal's dossier")
+        raise HTTPException(status_code=403, detail="You do not have access to view this Bal Mandal's details")
 
     week = current_week_info()
 
@@ -356,7 +356,7 @@ def api_branch_dossier(
 
     # Scope check
     if not _check_scope(user, branch_id=branch.id):
-        raise HTTPException(status_code=403, detail="You do not have access to view this Branch's dossier")
+        raise HTTPException(status_code=403, detail="You do not have access to view this Branch's details")
 
     week = current_week_info()
     bm_ids = [m.id for m in branch.bal_mandals]
@@ -478,7 +478,7 @@ def child_dossier_view(
     mandal = child.bal_mandal
     branch = mandal.branch if mandal else None
     if not _check_scope(user, branch_id=branch.id if branch else None, bal_mandal_id=mandal.id if mandal else None):
-        raise HTTPException(status_code=403, detail="You do not have permission to view this child's dossier")
+        raise HTTPException(status_code=403, detail="You do not have permission to view this child's profile")
 
     # Attendance records
     total_records = db.query(func.count(Attendance.id)).filter(Attendance.child_id == child.id).scalar() or 0
@@ -549,7 +549,7 @@ def mandal_dossier_view(
 
     branch = mandal.branch
     if not _check_scope(user, branch_id=branch.id if branch else None, bal_mandal_id=mandal.id):
-        raise HTTPException(status_code=403, detail="You do not have permission to view this Bal Mandal's dossier")
+        raise HTTPException(status_code=403, detail="You do not have permission to view this Bal Mandal's details")
 
     week = current_week_info()
     children = sorted(mandal.children, key=lambda c: (not c.is_active, c.name))
@@ -622,7 +622,7 @@ def branch_dossier_view(
         raise HTTPException(status_code=404, detail="Branch not found")
 
     if not _check_scope(user, branch_id=branch.id):
-        raise HTTPException(status_code=403, detail="You do not have permission to view this Branch's dossier")
+        raise HTTPException(status_code=403, detail="You do not have permission to view this Branch's details")
 
     week = current_week_info()
     bm_ids = [m.id for m in branch.bal_mandals]
