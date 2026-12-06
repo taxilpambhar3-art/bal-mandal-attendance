@@ -374,6 +374,11 @@ def health():
     info = current_week_info()
     return {"ok": True, "week": info["week_label"], "month": info["month_name"]}
 
+
+@app.get("/privacy-policy")
+def privacy_policy(request: Request):
+    return templates.TemplateResponse("privacy_policy.html", {"request": request})
+
 @app.get("/manifest.json")
 def manifest():
     manifest_file = BASE_DIR / "static" / "manifest.json"

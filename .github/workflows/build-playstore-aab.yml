@@ -1,0 +1,78 @@
+name: Build Play Store AAB
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-playstore-aab.yml'
+
+jobs:
+  build-aab:
+    name: Build Play Store Bundle (.aab)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Install Android SDK 35
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Prepare Release Signing Keystore (if configured)
+        id: signing
+        run: |
+          if [ -n "${{ secrets.PLAYSTORE_KEYSTORE_BASE64 }}" ] && [ -n "${{ secrets.PLAYSTORE_STORE_PASSWORD }}" ] && [ -n "${{ secrets.PLAYSTORE_KEY_ALIAS }}" ] && [ -n "${{ secrets.PLAYSTORE_KEY_PASSWORD }}" ]; then
+            echo "${{ secrets.PLAYSTORE_KEYSTORE_BASE64 }}" | base64 --decode > "${{ runner.temp }}/playstore-release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${{ runner.temp }}/playstore-release.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Release App Bundle (.aab)
+        working-directory: android-app
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          PLAYSTORE_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          PLAYSTORE_STORE_PASSWORD: ${{ secrets.PLAYSTORE_STORE_PASSWORD }}
+          PLAYSTORE_KEY_ALIAS: ${{ secrets.PLAYSTORE_KEY_ALIAS }}
+          PLAYSTORE_KEY_PASSWORD: ${{ secrets.PLAYSTORE_KEY_PASSWORD }}
+        run: |
+          gradle bundleRelease --no-daemon --stacktrace
+          mkdir -p output
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            cp app/build/outputs/bundle/release/app-release.aab output/BalMandalAttendance-signed.aab
+            echo "Built SIGNED Play Store AAB at android-app/output/BalMandalAttendance-signed.aab"
+          else
+            cp app/build/outputs/bundle/release/app-release.aab output/BalMandalAttendance-unsigned.aab
+            echo "Built UNSIGNED release AAB (configure PLAYSTORE_* GitHub Secrets or sign in Android Studio before uploading to Play Console)."
+          fi
+          ls -lh output/
+
+      - name: Upload Play Store AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BalMandalAttendance-PlayStore-AAB
+          path: |
+            android-app/output/*.aab
+            android-app/playstore-assets/*
+          retention-days: 30

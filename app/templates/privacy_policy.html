@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy — Bal Mandal Attendance Portal{% endblock %}
+{% block head %}
+<style>
+  .policy-wrap {
+    min-height: 100vh;
+    background: #f8fafc;
+    padding: 32px 16px 56px;
+  }
+  .policy-card {
+    max-width: 860px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+  }
+  .policy-header {
+    background: linear-gradient(135deg, #AC2B31 0%, #8A1F24 100%);
+    color: #ffffff;
+    padding: 28px 32px;
+  }
+  .policy-body {
+    padding: 28px 32px;
+    color: #334155;
+    line-height: 1.65;
+  }
+  .policy-body h2 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-top: 22px;
+    margin-bottom: 8px;
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="policy-wrap">
+  <div class="policy-card">
+    <div class="policy-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <img src="/static/img/icon-192.png" alt="Bal Mandal Logo" width="52" height="52" class="rounded-3 bg-white p-1 shadow-sm">
+        <div>
+          <h1 class="h4 fw-bold mb-1">Privacy Policy</h1>
+          <div class="small opacity-75">Bal Mandal Attendance Portal &amp; Android App (<code>com.balmandal.attendance</code>)</div>
+        </div>
+      </div>
+      <a href="/login" class="btn btn-light btn-sm fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i>Back to Login
+      </a>
+    </div>
+
+    <div class="policy-body">
+      <p class="small text-muted mb-3"><strong>Effective Date:</strong> December 6, 2026</p>
+      <p>
+        Bal Mandal Attendance Portal ("the App") is operated for authorized Bal Mandal organizers, Branch Administrators,
+        and Super Administrators to manage child enrollment, attendance records, bus routes, and Bal Mandal events.
+        We are committed to protecting the privacy and safety of children and staff whose records appear in this system.
+      </p>
+
+      <h2>1. Information We Collect</h2>
+      <ul>
+        <li><strong>Child &amp; Guardian Details (Entered by Authorized Staff):</strong> Child's full name, date of birth/age, gender, school standard, Bal Mandal branch/mandal, optional zone &amp; leader assignment, optional bus route, residential address, guardian name, and parent/guardian mobile number.</li>
+        <li><strong>Face Photos &amp; Verification Data:</strong> An enrolled reference face photo, optional facial descriptor vector used strictly for attendance matching, and timestamped live scan photos captured during attendance check-in.</li>
+        <li><strong>Staff Account Details:</strong> Username, full name, role (Super Admin, Branch Admin, or Sanchalak), branch/mandal assignment, and contact phone number.</li>
+      </ul>
+
+      <h2>2. Camera Permission Usage</h2>
+      <p>
+        The App requests access to the device <strong>Camera</strong> solely for capturing a child's enrollment photo
+        and scanning a child's face during supervised attendance check-in. The App does <strong>not</strong> record audio,
+        does not access the microphone, and does not run background camera recording when the scanner screen is closed.
+      </p>
+
+      <h2>3. How Information Is Used</h2>
+      <ul>
+        <li>Recording and verifying weekly Sabha and event attendance accurately.</li>
+        <li>Preventing duplicate attendance scans within the Super Admin–configured cooldown window.</li>
+        <li>Generating attendance summaries, top attendee lists, and branch reports for authorized administrators.</li>
+        <li>Managing Bal Mandal bus transportation lists and event notifications.</li>
+      </ul>
+
+      <h2>4. Data Sharing &amp; Storage</h2>
+      <p>
+        We do <strong>not</strong> sell, rent, or share personal information or photos with third-party advertisers or data brokers.
+        All application data is transmitted over encrypted HTTPS and stored in our secure PostgreSQL database with
+        role-based access control (Super Admin, Branch Admin, and Sanchalak see only their authorized scope).
+      </p>
+
+      <h2>5. Data Retention &amp; Deletion Requests</h2>
+      <p>
+        Child profiles, photos, and attendance records are retained only as long as required for active Bal Mandal
+        administration. Authorized Branch Admins and Super Admins can update or deactivate records directly inside the portal.
+        Parents or guardians may request correction or deletion of their child's information at any time by contacting
+        their Bal Mandal Branch Administrator or Super Administrator.
+      </p>
+
+      <h2>6. Contact</h2>
+      <p class="mb-0">
+        For questions about this Privacy Policy or data deletion requests, please contact your Shree Swaminarayan Gurukul
+        Bal Mandal Branch Administrator or Super Administrator.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

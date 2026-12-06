@@ -2,24 +2,45 @@ plugins {
     id 'com.android.application'
 }
 
+def ksPath = System.getenv("PLAYSTORE_KEYSTORE_PATH")
+def ksPass = System.getenv("PLAYSTORE_STORE_PASSWORD")
+def kAlias = System.getenv("PLAYSTORE_KEY_ALIAS")
+def kPass = System.getenv("PLAYSTORE_KEY_PASSWORD")
+def hasReleaseSigning = ksPath && ksPass && kAlias && kPass && file(ksPath).exists()
+
 android {
     namespace 'com.balmandal.attendance'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.balmandal.attendance"
         minSdk 24
-        targetSdk 34
-        versionCode 2
-        versionName "1.0.1"
+        targetSdk 35
+        versionCode 3
+        versionName "1.0.2"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias kAlias
+                keyPassword kPass
+            }
+        }
+    }
+
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
         debug {
             applicationIdSuffix ""
