@@ -14,7 +14,7 @@
     <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportSuperCSV()">
       <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
     </button>
-    <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" onclick="window.print()">
+    <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" onclick="balMandalPrint()">
       <i class="bi bi-file-earmark-pdf me-1"></i>PDF Print
     </button>
   </div>
@@ -360,23 +360,7 @@ document.addEventListener("DOMContentLoaded", function() {
 });
 
 function exportSuperCSV() {
-  let csv = [];
-  const rows = document.querySelectorAll('#superReportsTable tr');
-  for (let i = 0; i < rows.length; i++) {
-    let row = [], cols = rows[i].querySelectorAll('td, th');
-    for (let j = 0; j < cols.length; j++) {
-      row.push('"' + cols[j].innerText.trim().replace(/"/g, '""') + '"');
-    }
-    csv.push(row.join(','));
-  }
-  const csvFile = new Blob([csv.join('\n')], { type: 'text/csv' });
-  const downloadLink = document.createElement('a');
-  downloadLink.download = 'consolidated_attendance_{{ month_label }}.csv';
-  downloadLink.href = window.URL.createObjectURL(csvFile);
-  downloadLink.style.display = 'none';
-  document.body.appendChild(downloadLink);
-  downloadLink.click();
-  document.body.removeChild(downloadLink);
+  balMandalExportCSV('#superReportsTable', 'consolidated_attendance_{{ month_label }}.csv', false);
 }
 </script>
 {% endblock %}

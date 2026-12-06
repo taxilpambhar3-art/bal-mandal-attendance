@@ -1522,5 +1522,70 @@ document.addEventListener('DOMContentLoaded', () => {
   updateAttendanceWindows();
   setInterval(updateAttendanceWindows, 10000);
 });
+
+window.balMandalPrint = function() {
+  if (window.BalMandalNative && typeof window.BalMandalNative.printPage === 'function') {
+    window.BalMandalNative.printPage(document.title || 'Bal Mandal Report');
+    return;
+  }
+  if (navigator.userAgent && navigator.userAgent.indexOf('BalMandalApp') !== -1) {
+    alert('Please update to the latest Bal Mandal APK (v1.0.3) to use Print / Save as PDF inside the app, or open this page in Chrome.');
+    return;
+  }
+  window.print();
+};
+
+window.balMandalExportCSV = async function(tableSelector, filename, skipLastCol) {
+  const table = document.querySelector(tableSelector);
+  if (!table) return;
+  const csv = [];
+  table.querySelectorAll('tr').forEach(row => {
+    const allCells = Array.from(row.querySelectorAll('th, td'));
+    const cells = skipLastCol && allCells.length > 1 ? allCells.slice(0, -1) : allCells;
+    const cols = cells.map(cell => '"' + cell.innerText.replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"');
+    csv.push(cols.join(','));
+  });
+  const csvStr = '\uFEFF' + csv.join('\n');
+  const safeName = filename || 'bal_mandal_report.csv';
+
+  if (window.BalMandalNative && typeof window.BalMandalNative.saveCsv === 'function') {
+    window.BalMandalNative.saveCsv(safeName, csvStr);
+    return;
+  }
+
+  if (navigator.userAgent && navigator.userAgent.indexOf('BalMandalApp') !== -1) {
+    try {
+      if (navigator.share) {
+        const file = new File([csvStr], safeName, { type: 'text/csv' });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: safeName });
+          return;
+        }
+      }
+    } catch (e) {}
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(csvStr);
+        alert('CSV copied to clipboard! (Install Bal Mandal APK v1.0.3 for direct Downloads Excel export.)');
+        return;
+      }
+    } catch (e) {}
+    alert('Please update to the latest Bal Mandal APK (v1.0.3) to save Excel CSV files directly, or open in Chrome.');
+    return;
+  }
+
+  const blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = safeName;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, 1500);
+};
 </script>
 {% endblock %}

@@ -16,14 +16,14 @@
       ({{ months }} month{{ 's' if months != 1 else '' }}) · Per-child Present, Absent & Last 8 Weeks breakdown
     </small>
   </div>
-  <div class="d-flex gap-2 flex-wrap">
+  <div class="d-flex gap-2 flex-wrap no-print">
     <a href="{{ back_url }}" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm">
       <i class="bi bi-arrow-left me-1"></i>Standard Reports
     </a>
     <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportSummaryCSV()">
       <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
     </button>
-    <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" onclick="window.print()">
+    <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" onclick="balMandalPrint()">
       <i class="bi bi-printer me-1"></i>Print
     </button>
   </div>
@@ -204,20 +204,7 @@
 
 <script>
 function exportSummaryCSV() {
-  const table = document.getElementById('multiMonthTable');
-  if (!table) return;
-  let csv = [];
-  table.querySelectorAll('tr').forEach(row => {
-    const cols = Array.from(row.querySelectorAll('th, td')).map(cell => {
-      return '"' + cell.innerText.replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"';
-    });
-    csv.push(cols.join(','));
-  });
-  const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'attendance_summary_{{ months }}_months.csv';
-  link.click();
+  balMandalExportCSV('#multiMonthTable', 'attendance_summary_{{ months }}_months.csv', false);
 }
 </script>
 {% endblock %}

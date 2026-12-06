@@ -1577,3 +1577,50 @@ button, a, input, select, textarea, .btn, .stat-card, .bottom-nav-item {
   color: #1e293b !important;
   font-weight: 500;
 }
+
+@media print {
+  @page {
+    size: auto;
+    margin: 10mm;
+  }
+  body {
+    background: #ffffff !important;
+    padding-bottom: 0 !important;
+  }
+  .topbar,
+  .sidenav,
+  .bottom-nav,
+  .offcanvas,
+  .pwa-install-banner,
+  .toast-container,
+  #notifToast,
+  .no-print,
+  button,
+  a.btn {
+    display: none !important;
+  }
+  .container-fluid,
+  .row,
+  .col-md-9,
+  .col-lg-10,
+  main {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .panel,
+  .stat-card {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+    break-inside: avoid;
+  }
+  .table-responsive {
+    overflow: visible !important;
+  }
+  .badge {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
