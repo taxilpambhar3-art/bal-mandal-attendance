@@ -1,5 +1,5 @@
 // Bal Mandal Attendance Portal — Service Worker
-const CACHE_NAME = 'bal-mandal-v2';
+const CACHE_NAME = 'bal-mandal-v3';
 const CORE_ASSETS = [
   '/',
   '/manifest.json',
@@ -69,7 +69,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Handle static assets (CSS, JS, Fonts, Images) — Cache First with Network Fallback
+  // Handle app JS/CSS Network First so code updates apply immediately
+  if (url.pathname.startsWith('/static/js/') || url.pathname.startsWith('/static/css/')) {
+    event.respondWith(
+      fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.status === 200) {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return networkRes;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Handle static images/models/fonts — Cache First with Network Fallback
   if (
     url.pathname.startsWith('/static/') ||
     url.origin.includes('cdn.jsdelivr.net') ||

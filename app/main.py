@@ -44,6 +44,17 @@ app = FastAPI(title="Bal Mandal Attendance System")
 app.add_middleware(SessionMiddleware, secret_key="bal-mandal-dev-secret-change-me")
 
 
+@app.middleware("http")
+async def no_cache_html_middleware(request: Request, call_next):
+    response = await call_next(request)
+    ctype = response.headers.get("content-type", "")
+    path = request.url.path or ""
+    if ("text/html" in ctype or path.startswith("/api/")) and "Cache-Control" not in response.headers:
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @app.get("/static/uploads/{filename}")
 def serve_upload(filename: str):
     """

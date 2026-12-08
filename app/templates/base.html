@@ -156,7 +156,25 @@
     if (latestCodeCached) {
       try { sessionStorage.setItem('dismissed_app_update_' + latestCodeCached, '1'); } catch (e) {}
     }
+    const modalEl = document.getElementById('appUpdateModal');
+    if (modalEl && (!window.bootstrap || !window.bootstrap.Modal)) {
+      modalEl.classList.remove('show');
+      modalEl.style.display = 'none';
+    }
   };
+
+  function showUpdateModalEl(modalEl) {
+    if (!modalEl || modalEl.classList.contains('show')) return;
+    if (window.bootstrap && window.bootstrap.Modal) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } else {
+      modalEl.classList.add('show');
+      modalEl.style.display = 'block';
+      modalEl.style.background = 'rgba(15, 23, 42, 0.65)';
+      modalEl.setAttribute('aria-modal', 'true');
+      modalEl.removeAttribute('aria-hidden');
+    }
+  }
 
   window.checkAndroidAppUpdate = async function() {
     const ua = navigator.userAgent || '';
@@ -167,7 +185,7 @@
     if (!installedCode) return;
 
     try {
-      const res = await fetch('/api/app-version', { cache: 'no-store' });
+      const res = await fetch('/api/app-version?_t=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
       const latestCode = Number(data.latest_version_code || 0);
@@ -208,15 +226,28 @@
       }
 
       const modalEl = document.getElementById('appUpdateModal');
-      if (modalEl && window.bootstrap && window.bootstrap.Modal) {
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      }
+      showUpdateModalEl(modalEl);
     } catch (e) {}
   };
 
-  document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(window.checkAndroidAppUpdate, 900);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(window.checkAndroidAppUpdate, 500);
+    });
+  } else {
+    setTimeout(window.checkAndroidAppUpdate, 300);
+  }
+  window.addEventListener('pageshow', () => {
+    setTimeout(window.checkAndroidAppUpdate, 300);
   });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      window.checkAndroidAppUpdate();
+    }
+  });
+  setInterval(() => {
+    window.checkAndroidAppUpdate();
+  }, 30000);
 })();
 </script>
 
