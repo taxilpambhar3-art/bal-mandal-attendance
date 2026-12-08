@@ -7,6 +7,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -17,6 +18,7 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -38,17 +40,27 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://web-production-5d74f78e.up.railway.app/";
     private static final int CAMERA_PERMISSION_CODE = 101;
     private static final int FILE_CHOOSER_CODE = 102;
+    private static final int NOTIFICATION_PERMISSION_CODE = 103;
+    private static final String WORK_NAME = "BalMandalNotificationSync";
 
     private WebView webView;
     private SwipeRefreshLayout swipeRefresh;
@@ -57,6 +69,45 @@ public class MainActivity extends AppCompatActivity {
     private PermissionRequest pendingPermissionRequest;
 
     public class BalMandalBridge {
+        @JavascriptInterface
+        public boolean isNotificationGranted() {
+            return NotificationHelper.isPermissionGranted(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(() -> {
+                if (NotificationHelper.isPermissionGranted(MainActivity.this)) {
+                    Toast.makeText(MainActivity.this, "Mobile notifications are enabled!", Toast.LENGTH_SHORT).show();
+                    notifyWebPermissionState(true);
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (ActivityCompat.shouldShowRequestPermissionRationale(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS)
+                            || ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                NOTIFICATION_PERMISSION_CODE
+                        );
+                        return;
+                    }
+                }
+                try {
+                    Intent settingsIntent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(settingsIntent);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Please enable notifications in Phone Settings -> Apps -> Bal Mandal", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void showNotification(final int notifId, final String title, final String message, final String linkUrl) {
+            runOnUiThread(() -> NotificationHelper.show(MainActivity.this, notifId, title, message, linkUrl));
+        }
+
         @JavascriptInterface
         public void printPage(final String jobTitle) {
             runOnUiThread(() -> {
@@ -89,7 +140,6 @@ public class MainActivity extends AppCompatActivity {
                 final String finalName = cleanName;
                 final byte[] bytes = (csvContent != null ? csvContent : "").getBytes(StandardCharsets.UTF_8);
 
-                // Save to app cache exports dir for instant FileProvider sharing / opening
                 File exportDir = new File(getCacheDir(), "exports");
                 if (!exportDir.exists()) {
                     exportDir.mkdirs();
@@ -99,7 +149,6 @@ public class MainActivity extends AppCompatActivity {
                     fos.write(bytes);
                 }
 
-                // On Android 10+ (API 29+), also write directly to public Downloads via MediaStore
                 boolean savedToDownloads = false;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     try {
@@ -156,11 +205,14 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        NotificationHelper.ensureChannel(this);
+
         webView = findViewById(R.id.webView);
         swipeRefresh = findViewById(R.id.swipeRefresh);
         progressBar = findViewById(R.id.progressBar);
 
         checkPermissions();
+        scheduleNotificationWorker();
 
         WebSettings webSettings = webView.getSettings();
         webSettings.setJavaScriptEnabled(true);
@@ -232,7 +284,7 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 progressBar.setVisibility(View.GONE);
                 swipeRefresh.setRefreshing(false);
-                CookieManager.getInstance().flush();
+                syncCookiesForWorker();
                 view.evaluateJavascript(
                         "(function(){ window.print = function(){ if (window.BalMandalNative && window.BalMandalNative.printPage) { window.BalMandalNative.printPage(document.title || 'Bal Mandal Report'); } }; })();",
                         null
@@ -297,18 +349,80 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        if (savedInstanceState == null) {
+        String openUrl = getIntent() != null ? getIntent().getStringExtra("open_url") : null;
+        if (openUrl != null && (openUrl.startsWith("http://") || openUrl.startsWith("https://"))) {
+            webView.loadUrl(openUrl);
+        } else if (savedInstanceState == null) {
             webView.loadUrl(APP_URL);
         } else {
             webView.restoreState(savedInstanceState);
         }
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && webView != null) {
+            String openUrl = intent.getStringExtra("open_url");
+            if (openUrl != null && (openUrl.startsWith("http://") || openUrl.startsWith("https://"))) {
+                webView.loadUrl(openUrl);
+            }
+        }
+    }
+
+    private void syncCookiesForWorker() {
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            cm.flush();
+            String cookie = cm.getCookie(APP_URL);
+            SharedPreferences prefs = getSharedPreferences(NotificationHelper.PREFS_NAME, MODE_PRIVATE);
+            prefs.edit().putString(NotificationHelper.KEY_COOKIE, cookie != null ? cookie : "").apply();
+        } catch (Exception ignored) {}
+    }
+
+    private void scheduleNotificationWorker() {
+        try {
+            Constraints constraints = new Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build();
+            PeriodicWorkRequest workRequest = new PeriodicWorkRequest.Builder(
+                    NotificationWorker.class,
+                    15,
+                    TimeUnit.MINUTES
+            ).setConstraints(constraints).build();
+
+            WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                    WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    workRequest
+            );
+        } catch (Exception ignored) {}
+    }
+
     private void checkPermissions() {
+        List<String> needed = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_CODE);
+            needed.add(Manifest.permission.CAMERA);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+        if (!needed.isEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), CAMERA_PERMISSION_CODE);
+        }
+    }
+
+    private void notifyWebPermissionState(boolean granted) {
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "if (window.onNativeNotificationPermission) { window.onNativeNotificationPermission(" + granted + "); }",
+                    null
+            );
         }
     }
 
@@ -316,17 +430,33 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == CAMERA_PERMISSION_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (pendingPermissionRequest != null) {
-                    pendingPermissionRequest.grant(pendingPermissionRequest.getResources());
-                    pendingPermissionRequest = null;
+            for (int i = 0; i < permissions.length; i++) {
+                String perm = permissions[i];
+                boolean granted = i < grantResults.length && grantResults[i] == PackageManager.PERMISSION_GRANTED;
+                if (Manifest.permission.CAMERA.equals(perm)) {
+                    if (granted) {
+                        if (pendingPermissionRequest != null) {
+                            pendingPermissionRequest.grant(pendingPermissionRequest.getResources());
+                            pendingPermissionRequest = null;
+                        }
+                    } else {
+                        Toast.makeText(this, "Camera permission needed for Face Recognition", Toast.LENGTH_SHORT).show();
+                        if (pendingPermissionRequest != null) {
+                            pendingPermissionRequest.deny();
+                            pendingPermissionRequest = null;
+                        }
+                    }
+                } else if (Manifest.permission.POST_NOTIFICATIONS.equals(perm)) {
+                    notifyWebPermissionState(granted);
                 }
+            }
+        } else if (requestCode == NOTIFICATION_PERMISSION_CODE) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            notifyWebPermissionState(granted);
+            if (granted) {
+                Toast.makeText(this, "Mobile notifications enabled!", Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "Camera permission needed for Face Recognition", Toast.LENGTH_SHORT).show();
-                if (pendingPermissionRequest != null) {
-                    pendingPermissionRequest.deny();
-                    pendingPermissionRequest = null;
-                }
+                Toast.makeText(this, "Notifications permission denied. Enable it in Phone Settings if needed.", Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -352,7 +482,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        CookieManager.getInstance().flush();
+        syncCookiesForWorker();
     }
 
     @Override

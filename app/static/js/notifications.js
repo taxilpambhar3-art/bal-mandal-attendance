@@ -41,10 +41,40 @@
     }
   }
 
+  function hasNativeNotifications() {
+    return Boolean(window.BalMandalNative && typeof window.BalMandalNative.showNotification === 'function');
+  }
+
+  window.onNativeNotificationPermission = function(granted) {
+    updatePermissionBanner();
+    if (granted) {
+      showToastNotification({
+        title: '🔔 Notifications Enabled',
+        message: 'You will now receive alerts on your phone!'
+      });
+      if (hasNativeNotifications()) {
+        window.BalMandalNative.showNotification(
+          0,
+          '🔔 Bal Mandal Notifications Enabled',
+          'You will now receive alerts whenever a new event or announcement is added.',
+          '/'
+        );
+      }
+    }
+  };
+
   // Request Device Notification Permission
   window.requestNotificationPermission = async function() {
+    if (hasNativeNotifications() && typeof window.BalMandalNative.requestNotificationPermission === 'function') {
+      window.BalMandalNative.requestNotificationPermission();
+      return;
+    }
     if (!('Notification' in window)) {
-      alert('This browser does not support desktop notifications.');
+      if (navigator.userAgent && navigator.userAgent.indexOf('BalMandalApp') !== -1) {
+        alert('Please update to the latest Bal Mandal APK (v1.0.4) to receive mobile status-bar notifications.');
+      } else {
+        alert('This browser does not support device notifications.');
+      }
       return;
     }
     try {
@@ -64,6 +94,14 @@
   function updatePermissionBanner() {
     const banner = document.getElementById('notifPermissionBanner');
     if (!banner) return;
+    if (hasNativeNotifications() && typeof window.BalMandalNative.isNotificationGranted === 'function') {
+      if (window.BalMandalNative.isNotificationGranted()) {
+        banner.classList.add('d-none');
+      } else {
+        banner.classList.remove('d-none');
+      }
+      return;
+    }
     if (!('Notification' in window) || Notification.permission === 'granted') {
       banner.classList.add('d-none');
     } else {
@@ -73,9 +111,20 @@
 
   // Display native device notification
   function showDeviceNotification(notif) {
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const title = notif.title || '📅 Bal Mandal Announcement';
     const body = notif.message ? notif.message.replace(/\n\n/g, ' • ') : 'New event scheduled. Tap to view.';
+
+    if (hasNativeNotifications()) {
+      window.BalMandalNative.showNotification(
+        parseInt(notif.id || '0', 10) || 0,
+        title,
+        body,
+        notif.link_url || '/'
+      );
+      return;
+    }
+
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
     if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
       navigator.serviceWorker.ready.then(reg => {
@@ -155,11 +204,13 @@
 
       if (activeNotifications.length > 0) {
         const topNotif = activeNotifications[0];
-        if (!isInitial && topNotif.id > lastSeenNotifId && !topNotif.is_read) {
-          // New notification arrived!
+        if (topNotif.id > lastSeenNotifId && !topNotif.is_read) {
+          // New unread notification arrived (even if it arrived while app was closed)
           lastSeenNotifId = topNotif.id;
           localStorage.setItem('last_seen_notif_id', topNotif.id);
-          playNotificationChime();
+          if (!isInitial) {
+            playNotificationChime();
+          }
           showToastNotification(topNotif);
           showDeviceNotification(topNotif);
         } else if (isInitial) {

@@ -1,5 +1,5 @@
 // Bal Mandal Attendance Portal — Service Worker
-const CACHE_NAME = 'bal-mandal-v1';
+const CACHE_NAME = 'bal-mandal-v2';
 const CORE_ASSETS = [
   '/',
   '/manifest.json',
