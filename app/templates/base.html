@@ -97,8 +97,128 @@
     });
   }
 </script>
+<!-- App Update Available Popup Modal (Shown when opening older Android APK) -->
+<div class="modal fade" id="appUpdateModal" tabindex="-1" aria-labelledby="appUpdateModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+      <div class="modal-header text-white border-0" style="background: linear-gradient(135deg, #AC2B31 0%, #8A1F24 100%);">
+        <div class="d-flex align-items-center gap-2">
+          <img src="/static/img/icon-192.png" width="36" height="36" alt="App Icon" class="rounded-3 bg-white p-1">
+          <div>
+            <h5 class="modal-title fw-bold fs-6 mb-0" id="appUpdateModalLabel">App Update Available</h5>
+            <small class="opacity-75" id="appUpdateVersionBadge">New version ready</small>
+          </div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" onclick="dismissAppUpdateModal()"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="small text-dark mb-2" id="appUpdateMessage">
+          A new version of Bal Mandal Attendance App is available on the website.
+        </p>
+        <ul class="small text-muted ps-3 mb-3" id="appUpdateHighlights"></ul>
+        <div class="d-grid gap-2">
+          <a href="/download-apk?from_update=1" id="appUpdateDownloadBtn" class="btn btn-primary fw-bold shadow-sm">
+            <i class="bi bi-download me-1"></i>Update App Now (Download APK)
+          </a>
+          <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" data-bs-dismiss="modal" onclick="dismissAppUpdateModal()">
+            Remind Me Next Time
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Floating Real-time Notification Toast Container -->
 <div id="notificationToastContainer" class="notification-toast-container"></div>
+
+<script>
+(function() {
+  let latestCodeCached = 0;
+
+  function getInstalledAppVersionCode() {
+    if (window.BalMandalNative && typeof window.BalMandalNative.getAppVersionCode === 'function') {
+      const code = Number(window.BalMandalNative.getAppVersionCode());
+      if (!Number.isNaN(code) && code > 0) return code;
+    }
+    const ua = navigator.userAgent || '';
+    const buildMatch = ua.match(/BalMandalApp\/[^\s]+\s*\(build:(\d+)\)/i);
+    if (buildMatch && buildMatch[1]) {
+      return parseInt(buildMatch[1], 10);
+    }
+    if (ua.indexOf('BalMandalApp') !== -1) {
+      return 1; // Older APKs (v1.0.1 - v1.0.4)
+    }
+    return 0; // Regular browser
+  }
+
+  window.dismissAppUpdateModal = function() {
+    if (latestCodeCached) {
+      try { sessionStorage.setItem('dismissed_app_update_' + latestCodeCached, '1'); } catch (e) {}
+    }
+  };
+
+  window.checkAndroidAppUpdate = async function() {
+    const ua = navigator.userAgent || '';
+    if (ua.indexOf('BalMandalApp') === -1) return;
+    if (window.location.pathname.indexOf('/download-apk') === 0) return;
+
+    const installedCode = getInstalledAppVersionCode();
+    if (!installedCode) return;
+
+    try {
+      const res = await fetch('/api/app-version', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const latestCode = Number(data.latest_version_code || 0);
+      latestCodeCached = latestCode;
+      if (latestCode <= installedCode) return;
+
+      try {
+        if (sessionStorage.getItem('dismissed_app_update_' + latestCode) === '1') return;
+      } catch (e) {}
+
+      const titleEl = document.getElementById('appUpdateModalLabel');
+      const badgeEl = document.getElementById('appUpdateVersionBadge');
+      const msgEl = document.getElementById('appUpdateMessage');
+      const listEl = document.getElementById('appUpdateHighlights');
+      const btnEl = document.getElementById('appUpdateDownloadBtn');
+
+      if (titleEl) titleEl.textContent = data.title || ('Update Available (v' + data.latest_version + ')');
+      if (badgeEl) {
+        const curVer = (window.BalMandalNative && typeof window.BalMandalNative.getAppVersion === 'function')
+          ? ('v' + window.BalMandalNative.getAppVersion())
+          : 'Old Version';
+        badgeEl.textContent = curVer + ' → v' + data.latest_version;
+      }
+      if (msgEl && data.message) msgEl.textContent = data.message;
+      if (listEl && Array.isArray(data.highlights)) {
+        listEl.innerHTML = data.highlights.map(h => '<li>' + String(h).replace(/</g, '&lt;') + '</li>').join('');
+      }
+      if (btnEl) {
+        if (window.BalMandalNative && typeof window.BalMandalNative.openExternalUrl === 'function') {
+          btnEl.href = data.apk_url;
+          btnEl.onclick = function(ev) {
+            ev.preventDefault();
+            window.BalMandalNative.openExternalUrl(data.apk_url);
+          };
+        } else {
+          btnEl.href = (data.download_page_url || '/download-apk') + '?from_update=1';
+        }
+      }
+
+      const modalEl = document.getElementById('appUpdateModal');
+      if (modalEl && window.bootstrap && window.bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    } catch (e) {}
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(window.checkAndroidAppUpdate, 900);
+  });
+})();
+</script>
 
 <script src="/static/js/pwa.js"></script>
 <script src="/static/js/notifications.js"></script>

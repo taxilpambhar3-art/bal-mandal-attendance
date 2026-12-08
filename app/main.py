@@ -18,6 +18,7 @@ from .deps import AuthRedirect
 from .models import AppSetting, Attendance, BalMandal, Branch, Child, Event, StoredPhoto, User
 from .routers import auth, branch_admin, dossier, notifications, sanchalak, spotlight, super_admin
 from .seed import seed_if_empty
+from .settings_utils import APP_UPDATE_HIGHLIGHTS, LATEST_ANDROID_VERSION, LATEST_ANDROID_VERSION_CODE, LATEST_APK_URL
 from .weeks import current_week_info, format_dt, gujarati_month, ist_today, week_number_for
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -378,6 +379,39 @@ def health():
 @app.get("/privacy-policy")
 def privacy_policy(request: Request):
     return templates.TemplateResponse("privacy_policy.html", {"request": request})
+
+
+@app.get("/api/app-version")
+def api_app_version():
+    return JSONResponse({
+        "latest_version": LATEST_ANDROID_VERSION,
+        "latest_version_code": LATEST_ANDROID_VERSION_CODE,
+        "apk_url": LATEST_APK_URL,
+        "download_page_url": "/download-apk",
+        "download_file_url": "/download-apk/file",
+        "title": f"App Update Available (v{LATEST_ANDROID_VERSION})",
+        "message": "A newer version of Bal Mandal Attendance App is available. Please update from our website link to enable mobile notifications, print, and Excel export.",
+        "highlights": APP_UPDATE_HIGHLIGHTS,
+    })
+
+
+@app.get("/download-apk")
+def download_apk_page(request: Request):
+    return templates.TemplateResponse(
+        "download_apk.html",
+        {
+            "request": request,
+            "latest_version": LATEST_ANDROID_VERSION,
+            "latest_version_code": LATEST_ANDROID_VERSION_CODE,
+            "apk_url": LATEST_APK_URL,
+            "highlights": APP_UPDATE_HIGHLIGHTS,
+        },
+    )
+
+
+@app.get("/download-apk/file")
+def download_apk_file():
+    return RedirectResponse(LATEST_APK_URL, status_code=302)
 
 @app.get("/manifest.json")
 def manifest():

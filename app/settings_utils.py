@@ -10,6 +10,15 @@ SCAN_COOLDOWN_KEY = "scan_cooldown_minutes"
 DEFAULT_SCAN_COOLDOWN_MINUTES = 120  # 2 hours default
 MAX_SCAN_COOLDOWN_MINUTES = 10080  # 7 days max (168 hours)
 
+LATEST_ANDROID_VERSION = "1.0.5"
+LATEST_ANDROID_VERSION_CODE = 6
+LATEST_APK_URL = "https://github.com/taxilpambhar3-art/bal-mandal-attendance/releases/latest/download/BalMandalAttendance.apk"
+APP_UPDATE_HIGHLIGHTS = [
+    "Mobile status-bar & lock-screen event notifications",
+    "Working Print / Save as PDF and Excel CSV Export",
+    "Direct in-app update alert with one-tap APK download",
+]
+
 
 def get_scan_cooldown_minutes(db: Session) -> int:
     """Return configured face-scan re-scan cooldown duration in minutes (default: 120 = 2 hours)."""

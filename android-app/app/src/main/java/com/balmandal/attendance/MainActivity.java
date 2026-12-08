@@ -8,6 +8,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -67,8 +68,32 @@ public class MainActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private ValueCallback<Uri[]> uploadMessage;
     private PermissionRequest pendingPermissionRequest;
+    private String appVersionName = "1.0.5";
+    private int appVersionCode = 6;
 
     public class BalMandalBridge {
+        @JavascriptInterface
+        public String getAppVersion() {
+            return appVersionName;
+        }
+
+        @JavascriptInterface
+        public int getAppVersionCode() {
+            return appVersionCode;
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(final String url) {
+            runOnUiThread(() -> {
+                if (url == null || url.trim().isEmpty()) return;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url.trim())));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Cannot open link: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
         @JavascriptInterface
         public boolean isNotificationGranted() {
             return NotificationHelper.isPermissionGranted(MainActivity.this);
@@ -207,6 +232,18 @@ public class MainActivity extends AppCompatActivity {
 
         NotificationHelper.ensureChannel(this);
 
+        try {
+            PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pInfo.versionName != null) {
+                appVersionName = pInfo.versionName;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                appVersionCode = (int) pInfo.getLongVersionCode();
+            } else {
+                appVersionCode = pInfo.versionCode;
+            }
+        } catch (Exception ignored) {}
+
         webView = findViewById(R.id.webView);
         swipeRefresh = findViewById(R.id.swipeRefresh);
         progressBar = findViewById(R.id.progressBar);
@@ -222,7 +259,9 @@ public class MainActivity extends AppCompatActivity {
         webSettings.setAllowContentAccess(true);
         webSettings.setMediaPlaybackRequiresUserGesture(false);
         webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        webSettings.setUserAgentString(webSettings.getUserAgentString() + " BalMandalApp/1.0");
+        webSettings.setUserAgentString(
+                webSettings.getUserAgentString() + " BalMandalApp/" + appVersionName + " (build:" + appVersionCode + ")"
+        );
 
         webView.addJavascriptInterface(new BalMandalBridge(), "BalMandalNative");
 
@@ -263,7 +302,10 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
                 String url = request.getUrl().toString();
-                if (url.startsWith("http://") || url.startsWith("https://")) {
+                if ((url.startsWith("http://") || url.startsWith("https://"))
+                        && !url.toLowerCase().contains(".apk")
+                        && !url.contains("/download-apk/file")
+                        && !url.contains("/releases/download/")) {
                     return false;
                 }
                 try {

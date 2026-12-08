@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Download Bal Mandal Android App (v{{ latest_version }}){% endblock %}
+{% block head %}
+<style>
+  .dl-wrap {
+    min-height: 100vh;
+    background: linear-gradient(145deg, #f8fafc 0%, #fef2f2 100%);
+    padding: 32px 16px 56px;
+  }
+  .dl-card {
+    max-width: 620px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 18px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 12px 35px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+  }
+  .dl-head {
+    background: linear-gradient(135deg, #AC2B31 0%, #8A1F24 100%);
+    color: #ffffff;
+    padding: 26px 28px;
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="dl-wrap">
+  <div class="dl-card">
+    <div class="dl-head d-flex align-items-center justify-content-between flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <img src="/static/img/icon-192.png" alt="Bal Mandal Icon" width="56" height="56" class="rounded-3 bg-white p-1 shadow-sm">
+        <div>
+          <h1 class="h5 fw-bold mb-1">Bal Mandal Android App</h1>
+          <span class="badge bg-warning text-dark fw-bold">Latest Release: v{{ latest_version }}</span>
+        </div>
+      </div>
+      <a href="/" class="btn btn-light btn-sm fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i>Back to Portal
+      </a>
+    </div>
+
+    <div class="p-4">
+      {% if request.query_params.get('from_update') %}
+      <div class="alert alert-warning border-warning-subtle small mb-3">
+        <i class="bi bi-arrow-up-circle-fill me-1 text-warning-emphasis"></i>
+        <strong>Updating from an older app version?</strong> Tap <b>Download APK</b> below. If your current app screen does not start the file download directly, tap <b>Copy Download Link</b> and paste it into Google Chrome on your phone.
+      </div>
+      {% endif %}
+
+      <h2 class="h6 fw-bold text-dark mb-2">What's New in v{{ latest_version }}</h2>
+      <ul class="small text-secondary ps-3 mb-4">
+        {% for item in highlights %}
+        <li class="mb-1">{{ item }}</li>
+        {% endfor %}
+      </ul>
+
+      <div class="d-grid gap-2 mb-3">
+        <a href="{{ apk_url }}" class="btn btn-primary btn-lg fw-bold shadow-sm" onclick="startApkDownload(event, '{{ apk_url }}')">
+          <i class="bi bi-android2 me-2"></i>Download Bal Mandal APK (v{{ latest_version }})
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" onclick="copyApkLink()">
+          <i class="bi bi-clipboard me-1"></i>Copy Website APK Link
+        </button>
+      </div>
+
+      <div id="copyFeedback" class="small text-success fw-semibold text-center mb-3 d-none">
+        <i class="bi bi-check-circle-fill me-1"></i>Link copied! Paste in Chrome to download and install.
+      </div>
+
+      <div class="p-3 rounded-3 bg-light border small text-muted">
+        <div class="fw-bold text-dark mb-1"><i class="bi bi-info-circle-fill text-primary me-1"></i>How to Install / Update:</div>
+        <ol class="mb-0 ps-3">
+          <li>Download <code>BalMandalAttendance.apk</code>.</li>
+          <li>Tap the downloaded file in your browser or phone <b>Files / Downloads</b> app.</li>
+          <li>Tap <b>Update</b> (or <b>Install</b> and allow "Install unknown apps" if asked). Your login &amp; data stay safe.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function startApkDownload(e, apkUrl) {
+  if (window.BalMandalNative && typeof window.BalMandalNative.openExternalUrl === 'function') {
+    e.preventDefault();
+    window.BalMandalNative.openExternalUrl(apkUrl);
+  }
+}
+
+async function copyApkLink() {
+  const fullUrl = window.location.origin + '/download-apk/file';
+  try {
+    await navigator.clipboard.writeText(fullUrl);
+    document.getElementById('copyFeedback').classList.remove('d-none');
+  } catch (e) {
+    prompt('Copy this APK link and open it in Chrome:', fullUrl);
+  }
+}
+</script>
+{% endblock %}

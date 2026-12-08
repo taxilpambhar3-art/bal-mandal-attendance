@@ -62,7 +62,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           tag_name: v1.0.1-apk
-          name: "Bal Mandal Attendance App (v1.0.1 APK)"
+          name: "Bal Mandal Attendance App (Latest APK)"
           body: |
             ### 📱 Bal Mandal Attendance Portal — Official Android APK (Railway Edition)
             
