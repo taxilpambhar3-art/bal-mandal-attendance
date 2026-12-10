@@ -12,11 +12,10 @@
       </ol>
     </nav>
     <h5 class="fw-bold mb-0 text-dark">
-      <i class="bi bi-building-fill text-primary me-2"></i>{{ branch.name }} — Particular Branch Summary
+      <i class="bi bi-building-fill text-primary me-2"></i>{{ branch.name }} — Branch Summary
     </h5>
     <small class="text-muted">
-      Code: <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ branch.code }}</span> ·
-      City: <b>{{ branch.city }}</b> · {{ week.date.strftime('%d %B %Y') }} ({{ week.week_label }})
+      {{ week.date.strftime('%d %B %Y') }} ({{ week.week_label }})
     </small>
   </div>
   <div class="d-flex gap-2">
