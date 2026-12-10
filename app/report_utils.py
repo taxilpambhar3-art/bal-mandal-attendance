@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from .models import Attendance, BalMandal, Child
+from .models import Attendance, BalMandal, Child, Event, User
 from .weeks import ist_today
 
 
@@ -256,4 +256,114 @@ def compute_multi_month_summary(
         "total_present": total_present,
         "total_absent": total_absent,
         "avg_rate": avg_rate,
+    }
+
+
+def visible_events_filter(user: User, branch_bm_ids: list[int] | None = None):
+    """Build the SQLAlchemy filter expression scoping Event rows to those applicable to `user`."""
+    statewide = and_(Event.branch_id.is_(None), Event.bal_mandal_id.is_(None))
+    if user.role == "branch_admin":
+        clauses = [
+            statewide,
+            Event.created_by_id == user.id,
+        ]
+        if user.branch_id is not None:
+            clauses.append(Event.branch_id == user.branch_id)
+        if branch_bm_ids:
+            clauses.append(Event.bal_mandal_id.in_(branch_bm_ids))
+        return or_(*clauses)
+
+    if user.role == "sanchalak":
+        mandal = user.bal_mandal
+        branch_id = mandal.branch_id if mandal else None
+        clauses = [
+            statewide,
+            Event.created_by_id == user.id,
+        ]
+        if user.bal_mandal_id is not None:
+            clauses.append(Event.bal_mandal_id == user.bal_mandal_id)
+        if branch_id is not None:
+            mandal_scope = (
+                or_(Event.bal_mandal_id.is_(None), Event.bal_mandal_id == user.bal_mandal_id)
+                if user.bal_mandal_id is not None
+                else Event.bal_mandal_id.is_(None)
+            )
+            clauses.append(and_(Event.branch_id == branch_id, mandal_scope))
+        return or_(*clauses)
+
+    return Event.id.isnot(None)
+
+
+def user_can_access_event(db: Session, user: User, evt: Event) -> bool:
+    """Return True if `evt` applies to `user` based on role, branch, bal mandal, or creator."""
+    if user.role == "super_admin":
+        return True
+    if evt.created_by_id == user.id:
+        return True
+    if evt.branch_id is None and evt.bal_mandal_id is None:
+        return True
+
+    if user.role == "branch_admin":
+        if user.branch_id is None:
+            return False
+        if evt.branch_id == user.branch_id:
+            return True
+        if evt.bal_mandal_id is not None:
+            mandal = db.get(BalMandal, evt.bal_mandal_id)
+            return bool(mandal and mandal.branch_id == user.branch_id)
+        return False
+
+    if user.role == "sanchalak":
+        if user.bal_mandal_id is not None and evt.bal_mandal_id == user.bal_mandal_id:
+            return True
+        mandal = user.bal_mandal
+        if mandal and evt.branch_id == mandal.branch_id and evt.bal_mandal_id is None:
+            return True
+        return False
+
+    return False
+
+
+def build_event_attendance_report(
+    db: Session,
+    evt: Event,
+    scope_bm_ids: list[int] | None,
+    filter_bm_ids: list[int] | None = None,
+) -> dict:
+    """Query present attendance rows and totals for an event within allowed Bal Mandal scopes."""
+    target_bm_ids = scope_bm_ids if filter_bm_ids is None else filter_bm_ids
+    if target_bm_ids is not None and not target_bm_ids:
+        records = []
+    else:
+        q = (
+            db.query(Attendance)
+            .options(joinedload(Attendance.child), joinedload(Attendance.bal_mandal))
+            .filter(
+                Attendance.event_id == evt.id,
+                Attendance.status == "present",
+            )
+        )
+        if target_bm_ids is not None:
+            q = q.filter(Attendance.bal_mandal_id.in_(target_bm_ids))
+        records = q.order_by(Attendance.scanned_at.desc()).all()
+
+    if scope_bm_ids is not None and not scope_bm_ids:
+        total_event_present = 0
+        total_children = 0
+    else:
+        present_q = db.query(func.count(Attendance.id)).filter(
+            Attendance.event_id == evt.id,
+            Attendance.status == "present",
+        )
+        child_q = db.query(func.count(Child.id)).filter(Child.is_active.is_(True))
+        if scope_bm_ids is not None:
+            present_q = present_q.filter(Attendance.bal_mandal_id.in_(scope_bm_ids))
+            child_q = child_q.filter(Child.bal_mandal_id.in_(scope_bm_ids))
+        total_event_present = present_q.scalar() or 0
+        total_children = child_q.scalar() or 0
+
+    return {
+        "records": records,
+        "total_event_present": total_event_present,
+        "total_children": total_children,
     }

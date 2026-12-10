@@ -13,7 +13,7 @@ from ..auth import ROLE_HOME, hash_password
 from ..database import get_db, UPLOAD_DIR
 from ..deps import role_required, safe_int
 from ..models import Attendance, BalMandal, Branch, BusRoute, Child, Event, User
-from ..report_utils import compute_multi_month_summary
+from ..report_utils import build_event_attendance_report, compute_multi_month_summary
 from ..settings_utils import format_cooldown_label, get_scan_cooldown_minutes, set_scan_cooldown_minutes
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
 from ..child_utils import STANDARDS, promote_standard, parse_dob_strict, validate_child_form_data
@@ -1673,37 +1673,24 @@ def event_attendance_view(
     db: Session = Depends(get_db),
     branch_id: str | None = None,
 ):
-    evt = db.get(Event, event_id)
+    evt = (
+        db.query(Event)
+        .options(joinedload(Event.creator), joinedload(Event.branch), joinedload(Event.bal_mandal))
+        .filter(Event.id == event_id)
+        .first()
+    )
     if not evt:
         return RedirectResponse("/super-admin/dashboard", status_code=303)
 
     branches = db.query(Branch).order_by(Branch.name).all()
     b_id = safe_int(branch_id) or (branches[0].id if branches else None)
 
-    records = []
+    filter_bm_ids: list[int] = []
     if b_id:
         mandals = db.query(BalMandal).filter(BalMandal.branch_id == b_id).all()
-        bm_ids = [m.id for m in mandals]
-        records = (
-            db.query(Attendance)
-            .options(joinedload(Attendance.child), joinedload(Attendance.bal_mandal))
-            .filter(
-                Attendance.bal_mandal_id.in_(bm_ids),
-                Attendance.event_id == evt.id,
-                Attendance.status == "present",
-            )
-            .order_by(Attendance.scanned_at.desc())
-            .all()
-        ) if bm_ids else []
+        filter_bm_ids = [m.id for m in mandals]
 
-    total_event_present = (
-        db.query(func.count(Attendance.id))
-        .filter(Attendance.event_id == evt.id, Attendance.status == "present")
-        .scalar()
-        or 0
-    )
-
-    total_children = db.query(Child).filter(Child.is_active.is_(True)).count()
+    report = build_event_attendance_report(db, evt, scope_bm_ids=None, filter_bm_ids=filter_bm_ids)
 
     return templates.TemplateResponse(
         "super_admin/event_attendance.html",
@@ -1714,9 +1701,9 @@ def event_attendance_view(
             event=evt,
             branches=branches,
             selected_branch=b_id,
-            records=records,
-            total_event_present=total_event_present,
-            total_children=total_children,
+            records=report["records"],
+            total_event_present=report["total_event_present"],
+            total_children=report["total_children"],
         ),
     )
 

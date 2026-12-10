@@ -15,7 +15,12 @@ from ..database import UPLOAD_DIR, get_db
 from ..deps import role_required, safe_int
 from ..face_matcher import compare_face_photos
 from ..models import Attendance, BalMandal, BusRoute, Child, Event, User
-from ..report_utils import compute_multi_month_summary
+from ..report_utils import (
+    build_event_attendance_report,
+    compute_multi_month_summary,
+    user_can_access_event,
+    visible_events_filter,
+)
 from ..settings_utils import check_child_scan_cooldown, format_cooldown_label, get_scan_cooldown_minutes
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
 from ..child_utils import STANDARDS, parse_dob_strict, promote_standard, validate_child_form_data
@@ -129,6 +134,7 @@ def dashboard(
         for r in mandal_rows
     ]
 
+    event_scope = visible_events_filter(user, branch_bm_ids=bm_ids)
     try:
         upcoming_events = (
             db.query(Event)
@@ -137,7 +143,7 @@ def dashboard(
                 Event.is_active.is_(True),
                 Event.is_completed.is_(False),
                 Event.event_date >= ist_today(),
-                or_(Event.branch_id.is_(None), Event.branch_id == user.branch_id),
+                event_scope,
             )
             .order_by(Event.event_date.asc(), Event.event_time.asc())
             .limit(6)
@@ -156,7 +162,7 @@ def dashboard(
                 Event.is_active.is_(True),
                 Event.is_completed.is_(False),
                 Event.event_date >= ist_today(),
-                or_(Event.branch_id.is_(None), Event.branch_id == user.branch_id),
+                event_scope,
             )
             .order_by(Event.event_date.asc(), Event.event_time.asc())
             .first()
@@ -1611,12 +1617,14 @@ def events_list(
 ):
     m_id = safe_int(mandal_id)
     today = ist_today()
+    mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).order_by(BalMandal.name).all()
+    branch_bm_ids = [m.id for m in mandals]
     query = (
         db.query(Event)
         .options(joinedload(Event.bal_mandal), joinedload(Event.creator))
         .filter(
             Event.is_active.is_(True),
-            or_(Event.branch_id.is_(None), Event.branch_id == user.branch_id),
+            visible_events_filter(user, branch_bm_ids=branch_bm_ids),
         )
     )
     if m_id:
@@ -1630,7 +1638,6 @@ def events_list(
         query = query.filter(Event.event_date >= today).order_by(Event.event_date.asc(), Event.event_time.asc())
 
     events = query.all()
-    mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).order_by(BalMandal.name).all()
 
     return templates.TemplateResponse(
         "branch_admin/events.html",
@@ -1762,11 +1769,54 @@ def event_uncomplete(
 @router.get("/events/{event_id}/attendance")
 def event_attendance_view(
     event_id: int,
+    request: Request,
     user: User = Depends(role_required("branch_admin")),
+    db: Session = Depends(get_db),
     mandal_id: str | None = None,
 ):
-    extra = f"&mandal_id={mandal_id}" if mandal_id else ""
-    return RedirectResponse(f"/branch-admin/face-scan?event_id={event_id}{extra}", status_code=303)
+    evt = (
+        db.query(Event)
+        .options(joinedload(Event.creator), joinedload(Event.branch), joinedload(Event.bal_mandal))
+        .filter(Event.id == event_id)
+        .first()
+    )
+    if not evt or not user_can_access_event(db, user, evt):
+        return RedirectResponse("/branch-admin/events?error=unauthorized_event", status_code=303)
+
+    mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).order_by(BalMandal.name).all()
+    branch_bm_ids = [m.id for m in mandals]
+    scope_bm_ids = [evt.bal_mandal_id] if (evt.bal_mandal_id and evt.bal_mandal_id in branch_bm_ids) else branch_bm_ids
+
+    req_mandal_id = safe_int(mandal_id)
+    if mandal_id == "all":
+        selected_mandal = "all"
+        filter_bm_ids = branch_bm_ids
+    elif req_mandal_id and req_mandal_id in branch_bm_ids:
+        selected_mandal = req_mandal_id
+        filter_bm_ids = [req_mandal_id]
+    elif evt.bal_mandal_id and evt.bal_mandal_id in branch_bm_ids:
+        selected_mandal = evt.bal_mandal_id
+        filter_bm_ids = [evt.bal_mandal_id]
+    else:
+        selected_mandal = "all"
+        filter_bm_ids = branch_bm_ids
+
+    report = build_event_attendance_report(db, evt, scope_bm_ids=scope_bm_ids, filter_bm_ids=filter_bm_ids)
+
+    return templates.TemplateResponse(
+        "branch_admin/event_attendance.html",
+        _ctx(
+            request,
+            user,
+            active="events",
+            event=evt,
+            mandals=mandals,
+            selected_mandal=selected_mandal,
+            records=report["records"],
+            total_event_present=report["total_event_present"],
+            total_children=report["total_children"],
+        ),
+    )
 
 
 @router.post("/events/{event_id}/attendance")
