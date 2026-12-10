@@ -99,7 +99,7 @@
 </script>
 <!-- App Update Available Popup Modal (Shown when opening older Android APK) -->
 <div class="modal fade" id="appUpdateModal" tabindex="-1" aria-labelledby="appUpdateModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: min(460px, calc(100vw - 24px)); margin: 12px auto;">
     <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
       <div class="modal-header text-white border-0" style="background: linear-gradient(135deg, #AC2B31 0%, #8A1F24 100%);">
         <div class="d-flex align-items-center gap-2">
@@ -129,8 +129,102 @@
   </div>
 </div>
 
+<!-- Rajkot Gurukul Branded Loader Popup (Shown when switching between buttons/pages) -->
+<div id="gurukulRouteLoader" class="gurukul-loader-backdrop" role="status" aria-live="polite" aria-label="Loading page">
+  <div class="gurukul-loader-card">
+    <div class="gurukul-crest-wrap">
+      <div class="gurukul-crest-ring"></div>
+      <img src="/static/img/icon-192.png" alt="Shree Swaminarayan Gurukul, Rajkot" class="gurukul-crest-img" onerror="this.onerror=null;this.src='/static/img/logo.png';">
+    </div>
+    <div class="gurukul-loader-org">Shree Swaminarayan Gurukul · Rajkot</div>
+    <div id="gurukulLoaderTitle" class="gurukul-loader-title">Opening Page...</div>
+    <div class="gurukul-progress-track">
+      <div class="gurukul-progress-bar"></div>
+    </div>
+    <div class="gurukul-loader-sub">Bal Mandal Attendance Portal</div>
+  </div>
+</div>
+
 <!-- Floating Real-time Notification Toast Container -->
 <div id="notificationToastContainer" class="notification-toast-container"></div>
+
+<script>
+(function() {
+  let loaderTimer = null;
+
+  window.showGurukulLoader = function(label) {
+    const el = document.getElementById('gurukulRouteLoader');
+    const titleEl = document.getElementById('gurukulLoaderTitle');
+    if (!el) return;
+    if (titleEl) {
+      const clean = (label || '').replace(/\s+/g, ' ').trim();
+      titleEl.textContent = clean ? ('Opening ' + clean.slice(0, 34) + '...') : 'Loading...';
+    }
+    el.classList.add('active');
+    if (loaderTimer) clearTimeout(loaderTimer);
+    loaderTimer = setTimeout(() => {
+      window.hideGurukulLoader();
+    }, 8000);
+  };
+
+  window.hideGurukulLoader = function() {
+    const el = document.getElementById('gurukulRouteLoader');
+    if (el) el.classList.remove('active');
+    if (loaderTimer) {
+      clearTimeout(loaderTimer);
+      loaderTimer = null;
+    }
+  };
+
+  window.addEventListener('pageshow', () => {
+    window.hideGurukulLoader();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = e.target.closest('a[href]');
+    if (!link) return;
+    if (link.hasAttribute('download') || link.dataset.noLoader !== undefined) return;
+    if (link.hasAttribute('data-bs-toggle') || link.hasAttribute('data-bs-dismiss')) return;
+    const targetAttr = (link.getAttribute('target') || '').toLowerCase();
+    if (targetAttr === '_blank') return;
+
+    const href = (link.getAttribute('href') || '').trim();
+    if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('tel:') || href.startsWith('mailto:')) return;
+    if (href.toLowerCase().includes('.apk') || href.includes('/download-apk/file')) return;
+
+    let destUrl;
+    try {
+      destUrl = new URL(href, window.location.origin);
+    } catch (err) {
+      return;
+    }
+    if (destUrl.origin !== window.location.origin) return;
+
+    // Close mobile drawer if open before showing loader
+    const drawer = document.getElementById('mobileOffcanvasNav');
+    if (drawer && drawer.classList.contains('show') && window.bootstrap && window.bootstrap.Offcanvas) {
+      try { window.bootstrap.Offcanvas.getOrCreateInstance(drawer).hide(); } catch (err) {}
+    }
+
+    const customLabel = link.getAttribute('data-loader-label') || link.getAttribute('title') || link.textContent || 'Page';
+    window.showGurukulLoader(customLabel);
+  });
+
+  document.addEventListener('submit', (e) => {
+    if (e.defaultPrevented) return;
+    const form = e.target;
+    if (!form || form.classList.contains('no-loader') || form.dataset.noLoader !== undefined) return;
+    if ((form.getAttribute('target') || '').toLowerCase() === '_blank') return;
+    // Skip face-scan AJAX forms cleanly
+    const id = (form.id || '').toLowerCase();
+    if (id === 'scanform' || id === 'branchscanform') return;
+    const btn = e.submitter;
+    const lbl = (btn && (btn.getAttribute('data-loader-label') || btn.textContent)) || 'Please wait';
+    window.showGurukulLoader(lbl);
+  });
+})();
+</script>
 
 <script>
 (function() {

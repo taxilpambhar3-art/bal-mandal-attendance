@@ -13,7 +13,8 @@
     return (
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true ||
-      document.referrer.includes('android-app://')
+      document.referrer.includes('android-app://') ||
+      (navigator.userAgent && navigator.userAgent.indexOf('BalMandalApp') !== -1)
     );
   };
 

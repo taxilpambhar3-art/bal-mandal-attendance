@@ -61,7 +61,8 @@
   /* Card Container */
   .login-card {
     width: 100%;
-    max-width: 440px;
+    max-width: min(440px, calc(100vw - 24px));
+    box-sizing: border-box;
     border-radius: 24px;
     background: rgba(255, 255, 255, 0.98);
     backdrop-filter: blur(20px);
