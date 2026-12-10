@@ -1206,21 +1206,42 @@ table.mock tbody tr:hover {
    ========================================================================== */
 @media (max-width: 767.98px) {
   .appnav {
-    padding: 10px 12px;
+    padding: 8px 10px;
     gap: 6px;
+    flex-wrap: nowrap;
   }
   .appnav .brand {
     font-size: 13.5px;
     min-width: 0;
+    flex: 1 1 0%;
+    overflow: hidden;
+  }
+  .appnav .nav-brand-logo {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .appnav .brand > div {
+    min-width: 0;
+    overflow: hidden;
     flex: 1 1 auto;
   }
   .appnav .brand span {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .appnav .nav-search-btn {
+    padding: 6px 10px;
+    gap: 0;
+    flex-shrink: 0;
+  }
+  .appnav .logout-btn {
+    padding: 6px 10px;
+  }
   .appnav .right {
-    gap: 6px !important;
+    margin-left: 0 !important;
+    gap: 4px !important;
     flex-shrink: 0;
   }
   .pwa-install-banner {
