@@ -152,7 +152,7 @@
               <small class="text-muted">{{ att.child.mobile_number if att.child and att.child.mobile_number else '—' }}</small>
             </td>
             <td>
-              <small class="text-muted"><i class="bi bi-clock me-1"></i>{{ att.scanned_at.strftime('%H:%M') if att.scanned_at else '—' }}</small>
+              <small class="text-muted"><i class="bi bi-clock me-1"></i>{{ format_dt(att.scanned_at) if att.scanned_at else '—' }}</small>
             </td>
             <td class="text-end">
               <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">

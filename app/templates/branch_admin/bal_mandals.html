@@ -19,7 +19,7 @@
           </a>
         </td>
         <td>{{ r.mandal.weekday }}</td>
-        <td>{{ r.mandal.meeting_time.strftime('%H:%M') if r.mandal.meeting_time else '—' }}</td>
+        <td>{{ r.mandal.meeting_time.strftime('%I:%M %p') if r.mandal.meeting_time else '—' }}</td>
         <td>{{ r.sanchalak.full_name if r.sanchalak else '—' }}</td>
         <td>{{ r.children }}</td>
         <td>{% if r.mandal.is_active %}<span class="badge badge-soft-success">Active</span>{% else %}<span class="badge badge-soft-secondary">Inactive</span>{% endif %}</td>
