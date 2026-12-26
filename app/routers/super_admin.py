@@ -13,7 +13,12 @@ from ..auth import ROLE_HOME, hash_password
 from ..database import get_db, UPLOAD_DIR
 from ..deps import role_required, safe_int
 from ..models import Attendance, BalMandal, Branch, BusRoute, Child, Event, User
-from ..report_utils import build_event_attendance_report, compute_multi_month_summary
+from ..report_utils import (
+    build_event_attendance_report,
+    compute_monthly_report_metrics,
+    compute_multi_month_summary,
+    count_distinct_present_children,
+)
 from ..settings_utils import format_cooldown_label, get_scan_cooldown_minutes, set_scan_cooldown_minutes
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
 from ..child_utils import STANDARDS, promote_standard, parse_dob_strict, validate_child_form_data
@@ -72,18 +77,8 @@ def dashboard(
         .limit(10)
         .all()
     )
-    present = (
-        db.query(func.count(Attendance.id))
-        .filter(
-            Attendance.year == week["year"],
-            Attendance.month == week["month"],
-            Attendance.week_number == week["week_number"],
-            Attendance.status == "present",
-        )
-        .scalar()
-        or 0
-    )
-    rate = round((present / total_children) * 100, 1) if total_children else 0
+    present = count_distinct_present_children(db, week["year"], week["month"], week["week_number"])
+    rate = min(100.0, round((present / total_children) * 100, 1)) if total_children else 0
 
     branch_rows = []
     for b in branches:
@@ -94,33 +89,12 @@ def dashboard(
         )
         bm_ids = [m.id for m in b.bal_mandals]
         kids = db.query(Child).filter(Child.bal_mandal_id.in_(bm_ids), Child.is_active.is_(True)).count() if bm_ids else 0
-        present_b = (
-            db.query(func.count(Attendance.id))
-            .filter(
-                Attendance.bal_mandal_id.in_(bm_ids),
-                Attendance.year == week["year"],
-                Attendance.month == week["month"],
-                Attendance.week_number == week["week_number"],
-            )
-            .scalar()
-            if bm_ids
-            else 0
-        ) or 0
+        present_b = count_distinct_present_children(db, week["year"], week["month"], week["week_number"], bm_ids) if bm_ids else 0
 
         mandals_detail = []
         for m in b.bal_mandals:
             m_kids = db.query(Child).filter(Child.bal_mandal_id == m.id, Child.is_active.is_(True)).count()
-            m_pres = (
-                db.query(func.count(Attendance.id))
-                .filter(
-                    Attendance.bal_mandal_id == m.id,
-                    Attendance.year == week["year"],
-                    Attendance.month == week["month"],
-                    Attendance.week_number == week["week_number"],
-                )
-                .scalar()
-                or 0
-            )
+            m_pres = count_distinct_present_children(db, week["year"], week["month"], week["week_number"], [m.id])
             sanch = (
                 db.query(User)
                 .filter(User.bal_mandal_id == m.id, User.role == "sanchalak")
@@ -154,17 +128,8 @@ def dashboard(
 
     week_stats = []
     for w in range(1, 6):
-        p = (
-            db.query(func.count(Attendance.id))
-            .filter(
-                Attendance.year == week["year"],
-                Attendance.month == week["month"],
-                Attendance.week_number == w,
-            )
-            .scalar()
-            or 0
-        )
-        week_stats.append({"week": w, "present": p, "rate": round((p / total_children) * 100) if total_children else 0})
+        p = count_distinct_present_children(db, week["year"], week["month"], w)
+        week_stats.append({"week": w, "present": p, "rate": min(100, round((p / total_children) * 100)) if total_children else 0})
 
     try:
         upcoming_events = (
@@ -627,65 +592,31 @@ def reports(
     if report_type in ("weekly", "week") and not week_val:
         week_val = info["week_number"] if month_val == info["month"] and year_val == info["year"] else 1
 
-    q = db.query(Attendance).filter(Attendance.year == year_val, Attendance.month == month_val)
-    if week_val:
-        q = q.filter(Attendance.week_number == week_val)
-    if m_id:
-        q = q.filter(Attendance.bal_mandal_id == m_id)
-    elif b_id:
-        q = q.filter(Attendance.bal_mandal.has(BalMandal.branch_id == b_id))
-
-    child_q = db.query(Child).filter(Child.is_active.is_(True))
-    if m_id:
-        child_q = child_q.filter(Child.bal_mandal_id == m_id)
-    elif b_id:
-        child_q = child_q.join(BalMandal).filter(BalMandal.branch_id == b_id)
-    total_children = child_q.count()
-
-    present = q.count()
-    absent = max(total_children - present, 0)
-    rate = round((present / total_children) * 100, 1) if total_children else 0
-
-    week_rows = []
-    for w in range(1, 6):
-        wq = db.query(func.count(Attendance.id)).filter(
-            Attendance.year == year_val,
-            Attendance.month == month_val,
-            Attendance.week_number == w,
-        )
-        if m_id:
-            wq = wq.filter(Attendance.bal_mandal_id == m_id)
-        elif b_id:
-            wq = wq.filter(Attendance.bal_mandal.has(BalMandal.branch_id == b_id))
-        p = wq.scalar() or 0
-        week_rows.append(
-            {
-                "week": w,
-                "present": p,
-                "absent": max(total_children - p, 0),
-                "rate": round((p / total_children) * 100, 1) if total_children else 0,
-            }
-        )
-
-    branches_query = db.query(Branch).order_by(Branch.name)
+    branches_query = db.query(Branch).options(joinedload(Branch.bal_mandals)).order_by(Branch.name)
     if b_id:
         branches_query = branches_query.filter(Branch.id == b_id)
     branches_filtered = branches_query.all()
+
+    scoped_mandal_ids = [
+        m.id
+        for b in branches_filtered
+        for m in b.bal_mandals
+        if not m_id or m.id == m_id
+    ]
+    metrics = compute_monthly_report_metrics(
+        db,
+        scoped_mandal_ids,
+        year_val,
+        month_val,
+        week_filter=week_val,
+    )
 
     drill = []
     for b in branches_filtered:
         for m in b.bal_mandals:
             if m_id and m.id != m_id:
                 continue
-            kids = db.query(Child).filter(Child.bal_mandal_id == m.id, Child.is_active.is_(True)).count()
-            pq = db.query(func.count(Attendance.id)).filter(
-                Attendance.bal_mandal_id == m.id,
-                Attendance.year == year_val,
-                Attendance.month == month_val,
-            )
-            if week_val:
-                pq = pq.filter(Attendance.week_number == week_val)
-            p = pq.scalar() or 0
+            m_stat = metrics["mandal_metrics"].get(m.id, {})
             sanch = (
                 db.query(User)
                 .filter(User.bal_mandal_id == m.id, User.role == "sanchalak")
@@ -698,9 +629,13 @@ def reports(
                     "branch_city": b.city,
                     "mandal": m.name,
                     "sanchalak": sanch.full_name if sanch else "—",
-                    "children": kids,
-                    "present": p,
-                    "rate": round((p / kids) * 100, 1) if kids else 0,
+                    "children": m_stat.get("children", 0),
+                    "present": m_stat.get("present", 0),
+                    "slot_present": m_stat.get("slot_present", 0),
+                    "slot_expected": m_stat.get("slot_expected", 0),
+                    "sessions": m_stat.get("sessions", 0),
+                    "avg_present": m_stat.get("avg_present", 0.0),
+                    "rate": m_stat.get("rate", 0.0),
                 }
             )
 
@@ -722,11 +657,13 @@ def reports(
             week_filter=week_val,
             report_type=report_type,
             month_label=f"{gujarati_month(month_val)} {year_val}",
-            total_children=total_children,
-            present=present,
-            absent=absent,
-            rate=rate,
-            week_rows=week_rows,
+            total_children=metrics["total_children"],
+            present=metrics["present"],
+            absent=metrics["absent"],
+            unique_present=metrics["unique_present"],
+            active_sessions=metrics["active_sessions"],
+            rate=metrics["rate"],
+            week_rows=metrics["week_rows"],
             drill=drill,
             branches=all_branches,
             mandals=mandals_dropdown,

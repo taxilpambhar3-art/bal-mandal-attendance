@@ -9,7 +9,7 @@
   </div>
   <div class="d-flex gap-2 flex-wrap">
     <a href="/sanchalak/reports/summary?months=3" class="btn btn-sm btn-primary fw-bold shadow-sm">
-      <i class="bi bi-calendar-range-fill me-1"></i>3 / 6 / 8-Month & 8-Week Summary
+      <i class="bi bi-calendar-range-fill me-1"></i>Advance Report
     </a>
     <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportTableToCSV()">
       <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
@@ -71,14 +71,14 @@
     <div class="stat-card">
       <div class="ico bg-success-subtle text-success"><i class="bi bi-check-circle-fill"></i></div>
       <h3>{{ total_present_sum }}</h3>
-      <p>Total Attendance Scans</p>
+      <p>{% if week_filter %}Present (Week {{ week_filter }}){% elif active_sessions %}Total Present ({{ active_sessions }} Active Wk{{ 's' if active_sessions != 1 else '' }}){% else %}Total Present{% endif %}</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="stat-card">
       <div class="ico bg-info-subtle text-info"><i class="bi bi-calendar3-week-fill"></i></div>
-      <h3>5</h3>
-      <p>Monthly Sessions (Weeks 1–5)</p>
+      <h3>{{ active_sessions }}</h3>
+      <p>{% if week_filter %}Selected Week{% else %}Active Weeks Recorded{% endif %}</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
@@ -119,7 +119,7 @@
         </div>
         <div>
           <span class="d-inline-block rounded-circle bg-danger me-1" style="width:10px;height:10px;"></span>
-          <span class="text-muted">Absent:</span> <b class="text-danger">{{ (total * 5) - total_present_sum if (total * 5) >= total_present_sum else 0 }}</b>
+          <span class="text-muted">Absent:</span> <b class="text-danger">{{ total_absent_sum }}</b>
         </div>
       </div>
     </div>
@@ -266,8 +266,8 @@ document.addEventListener("DOMContentLoaded", function() {
   const weekData = {{ (week_rows or []) | tojson }};
   const totalKids = {{ total or 0 }};
   const totalPresent = {{ total_present_sum or 0 }};
-  const totalPossible = totalKids * 5;
-  const totalAbsent = Math.max(totalPossible - totalPresent, 0);
+  const totalAbsent = {{ total_absent_sum or 0 }};
+  const totalPossible = totalPresent + totalAbsent;
 
   const labels = weekData.map(w => 'Week ' + w.week);
   const presentCounts = weekData.map(w => w.present);

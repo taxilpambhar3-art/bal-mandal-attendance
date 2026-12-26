@@ -367,3 +367,172 @@ def build_event_attendance_report(
         "total_event_present": total_event_present,
         "total_children": total_children,
     }
+
+
+def count_distinct_present_children(
+    db: Session,
+    year: int,
+    month: int,
+    week_number: int,
+    bal_mandal_ids: list[int] | None = None,
+) -> int:
+    """Count distinct active children marked present in a given month/week."""
+    if bal_mandal_ids is not None and not bal_mandal_ids:
+        return 0
+    q = (
+        db.query(func.count(func.distinct(Attendance.child_id)))
+        .join(Child, Attendance.child_id == Child.id)
+        .filter(
+            Child.is_active.is_(True),
+            Attendance.year == year,
+            Attendance.month == month,
+            Attendance.week_number == week_number,
+            Attendance.status == "present",
+        )
+    )
+    if bal_mandal_ids is not None:
+        q = q.filter(Attendance.bal_mandal_id.in_(bal_mandal_ids))
+    return q.scalar() or 0
+
+
+def compute_monthly_report_metrics(
+    db: Session,
+    bal_mandal_ids: list[int],
+    year: int,
+    month: int,
+    week_filter: int | None = None,
+) -> dict:
+    """Compute deduplicated weekly and active-session attendance totals without exceeding 100%."""
+    if not bal_mandal_ids:
+        empty_weeks = [
+            {"week": w, "present": 0, "absent": 0, "rate": 0.0, "mandals": 0, "children": 0}
+            for w in range(1, 6)
+        ]
+        return {
+            "total_children": 0,
+            "present": 0,
+            "absent": 0,
+            "unique_present": 0,
+            "active_sessions": 0,
+            "rate": 0.0,
+            "week_rows": empty_weeks,
+            "mandal_metrics": {},
+        }
+
+    active_children = (
+        db.query(Child.id, Child.bal_mandal_id)
+        .filter(Child.bal_mandal_id.in_(bal_mandal_ids), Child.is_active.is_(True))
+        .all()
+    )
+    active_child_ids = {cid for cid, _ in active_children}
+    kids_by_mandal: dict[int, int] = {bm_id: 0 for bm_id in bal_mandal_ids}
+    for _, bm_id in active_children:
+        if bm_id in kids_by_mandal:
+            kids_by_mandal[bm_id] += 1
+    total_children = len(active_child_ids)
+
+    week_children: dict[int, set[int]] = {w: set() for w in range(1, 6)}
+    mandal_week_children: dict[tuple[int, int], set[int]] = {
+        (bm_id, w): set() for bm_id in bal_mandal_ids for w in range(1, 6)
+    }
+    mandal_unique: dict[int, set[int]] = {bm_id: set() for bm_id in bal_mandal_ids}
+    month_unique: set[int] = set()
+
+    if active_child_ids:
+        rows = (
+            db.query(Attendance.bal_mandal_id, Attendance.week_number, Attendance.child_id)
+            .filter(
+                Attendance.bal_mandal_id.in_(bal_mandal_ids),
+                Attendance.child_id.in_(active_child_ids),
+                Attendance.year == year,
+                Attendance.month == month,
+                Attendance.status == "present",
+                Attendance.week_number.between(1, 5),
+            )
+            .distinct()
+            .all()
+        )
+        for bm_id, w_num, cid in rows:
+            if w_num in week_children:
+                week_children[w_num].add(cid)
+            if (bm_id, w_num) in mandal_week_children:
+                mandal_week_children[(bm_id, w_num)].add(cid)
+            if bm_id in mandal_unique and (not week_filter or w_num == week_filter):
+                mandal_unique[bm_id].add(cid)
+            if not week_filter or w_num == week_filter:
+                month_unique.add(cid)
+
+    week_rows = []
+    for w in range(1, 6):
+        p = min(len(week_children[w]), total_children)
+        week_rows.append(
+            {
+                "week": w,
+                "present": p,
+                "absent": max(total_children - p, 0),
+                "rate": min(100.0, round((p / total_children) * 100, 1)) if total_children else 0.0,
+                "mandals": len(bal_mandal_ids),
+                "children": total_children,
+            }
+        )
+
+    if week_filter and 1 <= week_filter <= 5:
+        selected_row = week_rows[week_filter - 1]
+        active_sessions = 1
+        present = selected_row["present"]
+        absent = selected_row["absent"]
+        rate = selected_row["rate"]
+    else:
+        active_rows = [r for r in week_rows if r["present"] > 0]
+        active_sessions = len(active_rows)
+        if active_sessions > 0:
+            present = sum(r["present"] for r in active_rows)
+            absent = sum(r["absent"] for r in active_rows)
+            expected_total = total_children * active_sessions
+            rate = min(100.0, round((present / expected_total) * 100, 1)) if expected_total else 0.0
+        else:
+            present = 0
+            absent = 0
+            rate = 0.0
+
+    unique_present = min(len(month_unique), total_children)
+
+    mandal_metrics: dict[int, dict] = {}
+    for bm_id in bal_mandal_ids:
+        kids = kids_by_mandal.get(bm_id, 0)
+        if week_filter and 1 <= week_filter <= 5:
+            m_sessions = 1
+            slot_present = min(len(mandal_week_children[(bm_id, week_filter)]), kids)
+            unique_m = slot_present
+        else:
+            m_active_weeks = [w for w in range(1, 6) if mandal_week_children[(bm_id, w)]]
+            m_sessions = len(m_active_weeks)
+            slot_present = sum(
+                min(len(mandal_week_children[(bm_id, w)]), kids) for w in m_active_weeks
+            )
+            unique_m = min(len(mandal_unique[bm_id]), kids)
+
+        slot_expected = kids * m_sessions
+        m_rate = min(100.0, round((slot_present / slot_expected) * 100, 1)) if slot_expected else 0.0
+        avg_present = round(slot_present / m_sessions, 1) if m_sessions else 0.0
+        mandal_metrics[bm_id] = {
+            "children": kids,
+            "present": unique_m,
+            "unique_present": unique_m,
+            "slot_present": slot_present,
+            "slot_expected": slot_expected,
+            "sessions": m_sessions,
+            "avg_present": avg_present,
+            "rate": m_rate,
+        }
+
+    return {
+        "total_children": total_children,
+        "present": present,
+        "absent": absent,
+        "unique_present": unique_present,
+        "active_sessions": active_sessions,
+        "rate": rate,
+        "week_rows": week_rows,
+        "mandal_metrics": mandal_metrics,
+    }

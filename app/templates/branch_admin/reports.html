@@ -5,11 +5,11 @@
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
   <div>
     <h5 class="fw-bold mb-1"><i class="bi bi-buildings-fill text-success me-2"></i>Branch Attendance Analytics</h5>
-    <small class="text-muted">{{ branch.name if branch else 'Branch' }} · {{ month_label }} · Consolidated report across all Bal Mandals</small>
+    <small class="text-muted">{{ branch.name if branch else 'Branch' }} · {{ month_label }} · Analytics across all Bal Mandals</small>
   </div>
   <div class="d-flex gap-2 flex-wrap">
     <a href="/branch-admin/reports/summary?months=3" class="btn btn-sm btn-primary fw-bold shadow-sm">
-      <i class="bi bi-calendar-range-fill me-1"></i>3 / 6 / 8-Month & 8-Week Summary
+      <i class="bi bi-calendar-range-fill me-1"></i>Advance Report
     </a>
     <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportBranchCSV()">
       <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
@@ -85,23 +85,21 @@
   <div class="col-6 col-lg-3">
     <div class="stat-card">
       <div class="ico bg-primary-subtle text-primary"><i class="bi bi-people-fill"></i></div>
-      <h3>{{ week_rows[0].children if week_rows else 0 }}</h3>
+      <h3>{{ total_children }}</h3>
       <p>Total Children</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="stat-card">
       <div class="ico bg-info-subtle text-info"><i class="bi bi-calendar-check-fill"></i></div>
-      <h3>{{ week_rows|map(attribute='present')|sum }}</h3>
-      <p>Total Present Scans</p>
+      <h3>{{ kpi_present }}</h3>
+      <p>{% if week_filter %}Present (Week {{ week_filter }}){% elif active_sessions %}Total Present ({{ active_sessions }} Active Wk{{ 's' if active_sessions != 1 else '' }}){% else %}Total Present{% endif %}</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
     <div class="stat-card">
       <div class="ico bg-warning-subtle text-warning"><i class="bi bi-percent"></i></div>
-      {% set total_p = week_rows|map(attribute='present')|sum %}
-      {% set total_c = (week_rows[0].children * 5) if week_rows and week_rows[0].children else 1 %}
-      <h3>{{ (total_p / total_c * 100)|round(1) }}%</h3>
+      <h3>{{ kpi_rate }}%</h3>
       <p>Average Attendance Rate</p>
     </div>
   </div>
@@ -239,7 +237,12 @@
           <td class="fw-bold text-primary">{{ c.mandal.name }}</td>
           <td><span class="badge badge-soft-info">{{ c.mandal.weekday }}</span></td>
           <td>{{ c.children }}</td>
-          <td class="fw-bold text-success">{{ c.present }}</td>
+          <td class="fw-bold text-success">
+            {{ c.present }}
+            {% if not week_filter and c.sessions > 1 %}
+            <small class="text-muted d-block fw-normal" style="font-size:12px;">avg {{ c.avg_present }}/wk ({{ c.slot_present }}/{{ c.slot_expected }})</small>
+            {% endif %}
+          </td>
           <td>
             <div class="d-flex align-items-center gap-2">
               <div class="progress flex-grow-1" style="height: 8px;">

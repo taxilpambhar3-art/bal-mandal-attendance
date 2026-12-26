@@ -16,7 +16,9 @@ from ..face_matcher import compare_face_photos
 from ..models import Attendance, BalMandal, BusRoute, Child, Event, User
 from ..report_utils import (
     build_event_attendance_report,
+    compute_monthly_report_metrics,
     compute_multi_month_summary,
+    count_distinct_present_children,
     user_can_access_event,
     visible_events_filter,
 )
@@ -79,18 +81,8 @@ def dashboard(
 
     week_stats = []
     for w in range(1, 6):
-        p = (
-            db.query(func.count(Attendance.id))
-            .filter(
-                Attendance.bal_mandal_id == mandal_id,
-                Attendance.year == week["year"],
-                Attendance.month == week["month"],
-                Attendance.week_number == w,
-            )
-            .scalar()
-            or 0
-        )
-        week_stats.append({"week": w, "present": p, "rate": round((p / total) * 100) if total else 0})
+        p = count_distinct_present_children(db, week["year"], week["month"], w, [mandal_id])
+        week_stats.append({"week": w, "present": p, "rate": min(100, round((p / total) * 100)) if total else 0})
 
     today_present = (
         db.query(Attendance)
@@ -1011,35 +1003,19 @@ def reports(
     if report_type in ("weekly", "week") and not week_val:
         week_val = info["week_number"] if month_val == info["month"] and year_val == info["year"] else 1
 
-    total = (
-        db.query(Child)
-        .filter(Child.bal_mandal_id == user.bal_mandal_id, Child.is_active.is_(True))
-        .count()
+    metrics = compute_monthly_report_metrics(
+        db,
+        [user.bal_mandal_id] if user.bal_mandal_id else [],
+        year_val,
+        month_val,
+        week_filter=week_val,
     )
-    week_rows = []
-    total_present_sum = 0
-    for w in range(1, 6):
-        p = (
-            db.query(func.count(Attendance.id))
-            .filter(
-                Attendance.bal_mandal_id == user.bal_mandal_id,
-                Attendance.year == year_val,
-                Attendance.month == month_val,
-                Attendance.week_number == w,
-            )
-            .scalar()
-            or 0
-        )
-        total_present_sum += p
-        week_rows.append(
-            {
-                "week": w,
-                "present": p,
-                "absent": max(total - p, 0),
-                "rate": round((p / total) * 100, 1) if total else 0,
-            }
-        )
-    avg = round((total_present_sum / (total * 5)) * 100, 1) if total else 0
+    total = metrics["total_children"]
+    week_rows = metrics["week_rows"]
+    total_present_sum = metrics["present"]
+    total_absent_sum = metrics["absent"]
+    active_sessions = metrics["active_sessions"]
+    avg = metrics["rate"]
 
     week_attendees = []
     if week_val:
@@ -1082,6 +1058,9 @@ def reports(
             month_label=f"{gujarati_month(month_val)} {year_val}",
             total=total,
             total_present_sum=total_present_sum,
+            total_absent_sum=total_absent_sum,
+            active_sessions=active_sessions,
+            unique_present=metrics["unique_present"],
             avg=avg,
             week_rows=week_rows,
             week_attendees=week_attendees,
