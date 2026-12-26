@@ -51,9 +51,9 @@
           </td>
           <td class="text-end">
             <div class="d-flex gap-1 justify-content-end">
-              <a href="/sanchalak/face-scan/result/{{ a.id }}" class="btn btn-outline-primary btn-sm py-0 px-2" title="View Details">View</a>
+              <a href="/sanchalak/face-scan/result/{{ a.id }}" class="btn btn-outline-primary btn-sm px-2" title="View Details">View</a>
               <form method="post" action="/sanchalak/attendance/{{ a.id }}/delete" onsubmit="return confirm('Are you sure you want to delete this attendance scan?');" style="display:inline;">
-                <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" title="Delete Scan">
+                <button type="submit" class="btn btn-outline-danger btn-sm px-2" title="Delete Scan">
                   <i class="bi bi-trash"></i>
                 </button>
               </form>

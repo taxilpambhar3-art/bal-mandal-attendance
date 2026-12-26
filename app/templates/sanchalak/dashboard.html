@@ -18,13 +18,13 @@
     </small>
   </div>
   <div class="d-flex gap-2 flex-wrap">
-    <a href="/sanchalak/face-scan" class="btn btn-role-grad btn-sm px-3 py-2">
+    <a href="/sanchalak/face-scan" class="btn btn-role-grad btn-sm px-3">
       <i class="bi bi-camera-video-fill me-1"></i>Start Face Scan Attendance
     </a>
-    <a href="/sanchalak/children/add" class="btn btn-light border btn-sm fw-semibold px-3 py-2">
+    <a href="/sanchalak/children/add" class="btn btn-light border btn-sm fw-semibold px-3">
       <i class="bi bi-person-plus-fill text-warning me-1"></i>Enroll Child
     </a>
-    <button type="button" class="btn btn-light border btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#addSanchalakEventModal">
+    <button type="button" class="btn btn-light border btn-sm fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#addSanchalakEventModal">
       <i class="bi bi-calendar-plus-fill text-primary me-1"></i>Add Event
     </button>
   </div>
@@ -148,9 +148,9 @@
         <div>
           <div class="fw-bold text-dark d-flex align-items-center gap-2">
             <span>Mandal Spotlight Search</span>
-            <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size:10.5px;">Sanchalak</span>
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size:12px;">Sanchalak</span>
           </div>
-          <small class="text-muted" style="font-size:11.5px;">Search children by name, phone, standard, bus route, or jump to attendance</small>
+          <small class="text-muted" style="font-size:12px;">Search children by name, phone, standard, bus route, or jump to attendance</small>
         </div>
       </div>
     </div>
@@ -352,9 +352,9 @@
         {% for s in week_stats %}
         <div class="col">
           <div class="week-pill {{ 'active' if s.week == week.week_number else '' }}">
-            <small class="text-muted d-block" style="font-size:11px;">Week {{ s.week }}</small>
+            <small class="text-muted d-block" style="font-size:12px;">Week {{ s.week }}</small>
             <b>{{ s.present }}/{{ total }}</b>
-            <span class="badge {{ 'badge-soft-success' if s.rate >= 80 else 'badge-soft-warning' }} mt-1" style="font-size:10.5px;">{{ s.rate }}%</span>
+            <span class="badge {{ 'badge-soft-success' if s.rate >= 80 else 'badge-soft-warning' }} mt-1" style="font-size:12px;">{{ s.rate }}%</span>
           </div>
         </div>
         {% endfor %}

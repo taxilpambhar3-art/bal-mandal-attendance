@@ -88,12 +88,17 @@ html {
 body {
   background-color: var(--bg-main);
   font-family: var(--font-sans);
+  font-size: 14px;
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
   max-width: 100%;
   overflow-x: hidden;
+}
+
+h6, .h6 {
+  font-size: 15px;
 }
 
 /* Custom Sleek Scrollbar */
@@ -170,8 +175,8 @@ body {
   background: var(--role-soft);
   border: 1px solid var(--role-border);
   border-radius: var(--radius-pill);
-  padding: 4px 12px;
-  font-size: 11.5px;
+  padding: 5px 12px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.15px;
   color: var(--role-accent);
@@ -193,6 +198,7 @@ body {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-pill);
   color: var(--text-primary);
+  min-height: 36px;
   padding: 6px 14px;
   font-size: 12.5px;
   font-weight: 600;
@@ -243,8 +249,9 @@ body {
   background: #fef2f2;
   border: 1px solid #fecaca;
   border-radius: var(--radius-pill);
+  min-height: 36px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #9f1d24;
   text-decoration: none;
@@ -276,10 +283,10 @@ body {
 }
 
 .sidenav-header {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.55px;
   color: var(--text-light);
   padding: 8px 12px 4px;
   margin-top: 8px;
@@ -365,9 +372,16 @@ body {
   color: var(--role-accent);
   border: 1px solid var(--role-border);
   border-radius: var(--radius-pill);
-  padding: 3px 11px;
-  font-size: 11.5px;
+  padding: 4px 12px;
+  font-size: 12px;
   font-weight: 700;
+}
+
+.hero-command-card .btn-sm,
+.hero-command-card .btn {
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 13px;
 }
 
 .btn-role-grad {
@@ -459,9 +473,13 @@ body {
 
 .stat-card p {
   margin: 4px 0 0;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-muted);
+}
+
+.stat-card small {
+  font-size: 12px;
 }
 
 /* ==========================================================================
@@ -513,7 +531,7 @@ body {
 }
 
 table.mock {
-  font-size: 13px;
+  font-size: 13.5px;
   margin-bottom: 0;
   border-collapse: separate;
   border-spacing: 0;
@@ -524,9 +542,9 @@ table.mock thead th {
   background: var(--bg-main);
   color: var(--text-muted);
   font-weight: 700;
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.45px;
   border-top: 0;
   border-bottom: 1px solid var(--border-color);
   padding: 13px 16px;
@@ -589,25 +607,63 @@ table.mock tbody tr:hover {
 
 .badge {
   border-radius: var(--radius-pill);
-  padding: 5px 12px;
-  font-size: 11.5px;
+  padding: 5px 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1px;
 }
 
 /* ==========================================================================
-   Buttons & Form Controls
+   Buttons & Form Controls (Standardized 3-Tier Size Scale)
    ========================================================================== */
 .btn {
   border-radius: 11px;
   font-weight: 600;
   font-size: 13.5px;
+  min-height: 40px;
   padding: 8px 16px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+
+.btn-sm:not(.btn-link) {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  border-radius: 10px;
+  line-height: 1.3;
+}
+
+.btn-group-sm > .btn:not(.btn-link) {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.btn-xs:not(.btn-link) {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 9px;
+  line-height: 1.25;
+}
+
+.btn-xs.btn-link {
+  min-height: 26px;
+  min-width: 26px;
+  padding: 2px 5px;
+  font-size: 12px;
+}
+
+.btn-lg {
+  min-height: 46px;
+  padding: 11px 22px;
+  font-size: 15px;
+  border-radius: 13px;
 }
 
 .btn:hover {
@@ -1051,7 +1107,8 @@ table.mock tbody tr:hover {
   border: none;
   background: transparent;
   color: #64748b;
-  font-size: 12px;
+  min-height: 34px;
+  font-size: 12.5px;
   font-weight: 600;
   padding: 5px 14px;
   border-radius: 9999px;
@@ -1234,7 +1291,7 @@ table.mock tbody tr:hover {
   justify-content: center;
   color: #6b625b;
   text-decoration: none;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   flex: 1;
   height: 100%;
@@ -1290,7 +1347,7 @@ table.mock tbody tr:hover {
 }
 
 .bottom-nav-highlight span {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--role-accent);
   margin-top: 2px;
@@ -1342,16 +1399,24 @@ table.mock tbody tr:hover {
     white-space: nowrap;
   }
   .appnav .nav-search-btn {
-    padding: 6px 10px;
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    justify-content: center;
     gap: 0;
     flex-shrink: 0;
   }
   .appnav .logout-btn {
-    padding: 6px 10px;
+    min-width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 10px;
+    justify-content: center;
   }
   .appnav .right {
     margin-left: 0 !important;
-    gap: 4px !important;
+    gap: 5px !important;
     flex-shrink: 0;
   }
   .pwa-install-banner {
@@ -1364,6 +1429,20 @@ table.mock tbody tr:hover {
   }
   input, select, textarea, .form-control, .form-select {
     font-size: 16px !important;
+  }
+  .btn:not(.btn-sm):not(.btn-xs):not(.btn-link) {
+    min-height: 42px;
+    font-size: 14px;
+  }
+  .btn-sm:not(.btn-link) {
+    min-height: 36px;
+    font-size: 12.5px;
+    padding: 6px 12px;
+  }
+  .btn-xs:not(.btn-link) {
+    min-height: 32px;
+    font-size: 12px;
+    padding: 5px 10px;
   }
   .stat-card {
     padding: 14px 12px;
@@ -1379,8 +1458,8 @@ table.mock tbody tr:hover {
     border-radius: 10px;
   }
   .kpi-card-flex svg {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
   .stat-card .ico {
     width: 38px;
@@ -1390,23 +1469,26 @@ table.mock tbody tr:hover {
     margin-bottom: 10px;
   }
   .stat-card h3 {
-    font-size: 21px;
+    font-size: 22px;
   }
   .stat-card p {
-    font-size: 11.5px;
+    font-size: 12px;
   }
   .panel {
     padding: 16px;
     border-radius: var(--radius-md);
     margin-bottom: 14px;
   }
-  .panel h6 {
-    font-size: 14px;
+  .panel h6, h6, .h6 {
+    font-size: 14.5px;
     margin-bottom: 12px;
   }
   table.mock th, table.mock td {
     padding: 10px 12px;
-    font-size: 12px;
+    font-size: 12.5px;
+  }
+  table.mock thead th {
+    font-size: 11.5px;
   }
 
   /* Center face scan camera & biometric reticle on mobile phones */
@@ -1488,8 +1570,9 @@ table.mock tbody tr:hover {
   .scan-mode-tabs .mode-tab {
     flex: 1 1 0 !important;
     justify-content: center !important;
-    padding: 6px 4px !important;
-    font-size: 11.5px !important;
+    min-height: 36px !important;
+    padding: 6px 6px !important;
+    font-size: 12px !important;
   }
 }
 
@@ -1550,16 +1633,17 @@ table.mock tbody tr:hover {
 }
 
 .pwa-banner-subtitle {
-  font-size: 11.5px;
-  line-height: 1.2;
+  font-size: 12px;
+  line-height: 1.25;
 }
 
 .pwa-install-btn {
   background: linear-gradient(135deg, #AC2B31, #8A1F24) !important;
   border: none !important;
   border-radius: 999px !important;
-  font-size: 12px !important;
-  padding: 6px 14px !important;
+  min-height: 36px !important;
+  font-size: 12.5px !important;
+  padding: 7px 14px !important;
   box-shadow: 0 4px 12px rgba(172, 43, 49, 0.35);
   transition: transform 0.15s ease;
 }
@@ -1569,7 +1653,9 @@ table.mock tbody tr:hover {
 }
 
 .pwa-dismiss-btn {
-  font-size: 11px;
+  font-size: 12px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 6px;
   opacity: 0.6;
 }
@@ -1863,9 +1949,9 @@ button, a, input, select, textarea, .btn, .stat-card, .bottom-nav-item {
 }
 
 .gurukul-loader-org {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.7px;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
   color: #b45309;
 }
@@ -1902,7 +1988,7 @@ button, a, input, select, textarea, .btn, .stat-card, .bottom-nav-item {
 }
 
 .gurukul-loader-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #6e655f;
   font-weight: 600;
 }
