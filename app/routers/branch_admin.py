@@ -24,7 +24,13 @@ from ..report_utils import (
     user_can_view_event_report,
     visible_events_filter,
 )
-from ..settings_utils import check_child_scan_cooldown, format_cooldown_label, get_scan_cooldown_minutes
+from ..settings_utils import (
+    build_manual_attendance_redirect,
+    check_child_scan_cooldown,
+    format_cooldown_label,
+    get_scan_cooldown_minutes,
+    record_manual_attendance,
+)
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
 from ..child_utils import STANDARDS, parse_dob_strict, promote_standard, validate_child_form_data
 
@@ -1132,41 +1138,25 @@ def manual_attendance_submit(
     user: User = Depends(role_required("branch_admin")),
     db: Session = Depends(get_db),
     child_id: str = Form(...),
+    next_url: str = Form(""),
 ):
     cid = safe_int(child_id)
     if not cid:
-        return RedirectResponse("/branch-admin/face-scan", status_code=303)
+        fallback = next_url if next_url.startswith("/branch-admin/") and not next_url.startswith("//") else "/branch-admin/face-scan"
+        return RedirectResponse(fallback, status_code=303)
     mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).all()
     bm_ids = [m.id for m in mandals]
     child = db.get(Child, cid)
     if not child or child.bal_mandal_id not in bm_ids:
-        return RedirectResponse("/branch-admin/face-scan", status_code=303)
+        fallback = next_url if next_url.startswith("/branch-admin/") and not next_url.startswith("//") else "/branch-admin/face-scan"
+        return RedirectResponse(fallback, status_code=303)
 
-    # Configurable Cooldown Verification
-    cooldown_info = check_child_scan_cooldown(db, child.id, child.name)
-    if cooldown_info:
+    status, _att, cooldown_info = record_manual_attendance(db, user.id, child.id, child.bal_mandal_id, child.name)
+    inline_url = build_manual_attendance_redirect(next_url, "/branch-admin/", status, child.name, cooldown_info)
+    if inline_url:
+        return RedirectResponse(inline_url, status_code=303)
+    if status == "cooldown":
         return RedirectResponse("/branch-admin/face-scan?cooldown=1", status_code=303)
-
-    week = current_week_info()
-    existing = (
-        db.query(Attendance)
-        .filter(Attendance.child_id == child.id, Attendance.attendance_date == week["date"])
-        .first()
-    )
-    if not existing:
-        att = Attendance(
-            child_id=child.id,
-            bal_mandal_id=child.bal_mandal_id,
-            attendance_date=week["date"],
-            year=week["year"],
-            month=week["month"],
-            week_number=week["week_number"],
-            scanned_at=ist_now(),
-            status="present",
-            marked_by=user.id,
-        )
-        db.add(att)
-        db.commit()
     return RedirectResponse("/branch-admin/face-scan", status_code=303)
 
 

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from sqlalchemy.orm import Session
 
 from .models import AppSetting, Attendance
-from .weeks import ist_now
+from .weeks import current_week_info, ist_now
 
 SCAN_COOLDOWN_KEY = "scan_cooldown_minutes"
 DEFAULT_SCAN_COOLDOWN_MINUTES = 120  # 2 hours default
@@ -128,3 +129,73 @@ def check_child_scan_cooldown(db: Session, child_id: int, child_name: str = "") 
         "remaining_time": remaining_str,
         "message": message,
     }
+
+
+def record_manual_attendance(
+    db: Session,
+    marked_by_user_id: int,
+    child_id: int,
+    bal_mandal_id: int,
+    child_name: str = "",
+    live_photo: str | None = None,
+) -> tuple[str, Attendance | None, dict | None]:
+    """Record a quick manual attendance entry unless cooldown or today's regular attendance exists."""
+    cooldown_info = check_child_scan_cooldown(db, child_id, child_name)
+    if cooldown_info:
+        return "cooldown", cooldown_info["recent_att"], cooldown_info
+
+    week = current_week_info()
+    existing = (
+        db.query(Attendance)
+        .filter(
+            Attendance.child_id == child_id,
+            Attendance.attendance_date == week["date"],
+            Attendance.event_id.is_(None),
+        )
+        .first()
+    )
+    if existing:
+        return "already_marked", existing, None
+
+    att = Attendance(
+        child_id=child_id,
+        bal_mandal_id=bal_mandal_id,
+        attendance_date=week["date"],
+        year=week["year"],
+        month=week["month"],
+        week_number=week["week_number"],
+        scanned_at=ist_now(),
+        scan_photo=live_photo or None,
+        status="present",
+        marked_by=marked_by_user_id,
+    )
+    db.add(att)
+    db.commit()
+    return "marked", att, None
+
+
+def build_manual_attendance_redirect(
+    next_url: str,
+    prefix: str,
+    status: str,
+    child_name: str,
+    cooldown_info: dict | None = None,
+) -> str | None:
+    """Return safe relative redirect URL with inline status query params, or None if invalid/unset."""
+    target = (next_url or "").strip()
+    if not target.startswith(prefix) or target.startswith("//"):
+        return None
+    parts = urlsplit(target)
+    if parts.scheme or parts.netloc:
+        return None
+    drop_keys = {"marked", "already_marked", "cooldown", "remaining", "child_name"}
+    kept = [(k, v) for k, v in parse_qsl(parts.query) if k not in drop_keys]
+    kept.append(("child_name", child_name))
+    if status == "cooldown" and cooldown_info:
+        kept.append(("cooldown", "1"))
+        kept.append(("remaining", cooldown_info.get("remaining_time", "")))
+    elif status == "already_marked":
+        kept.append(("already_marked", "1"))
+    else:
+        kept.append(("marked", "1"))
+    return urlunsplit(("", "", parts.path, urlencode(kept), ""))
