@@ -324,6 +324,33 @@ def user_can_access_event(db: Session, user: User, evt: Event) -> bool:
     return False
 
 
+def user_can_view_event_report(user: User | None, evt: Event | None) -> bool:
+    """Return True if user may view event attendance detail/report icon (creator sanchalak, branch admin above them, or super admin)."""
+    if not user or not evt:
+        return False
+    if user.role == "super_admin":
+        return True
+    if user.role == "sanchalak":
+        return evt.created_by_id == user.id
+    if user.role == "branch_admin":
+        if user.branch_id is None:
+            return False
+        creator = getattr(evt, "creator", None)
+        if not creator or creator.role not in ("branch_admin", "sanchalak"):
+            return False
+        if evt.created_by_id == user.id:
+            return True
+        if evt.branch_id == user.branch_id or creator.branch_id == user.branch_id:
+            return True
+        if evt.bal_mandal and evt.bal_mandal.branch_id == user.branch_id:
+            return True
+        creator_mandal = getattr(creator, "bal_mandal", None)
+        if creator_mandal and creator_mandal.branch_id == user.branch_id:
+            return True
+        return False
+    return False
+
+
 def build_event_attendance_report(
     db: Session,
     evt: Event,

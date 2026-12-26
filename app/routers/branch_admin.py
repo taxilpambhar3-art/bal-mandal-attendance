@@ -21,6 +21,7 @@ from ..report_utils import (
     compute_multi_month_summary,
     count_distinct_present_children,
     user_can_access_event,
+    user_can_view_event_report,
     visible_events_filter,
 )
 from ..settings_utils import check_child_scan_cooldown, format_cooldown_label, get_scan_cooldown_minutes
@@ -1721,7 +1722,7 @@ def event_attendance_view(
         .filter(Event.id == event_id)
         .first()
     )
-    if not evt or not user_can_access_event(db, user, evt):
+    if not evt or not user_can_view_event_report(user, evt):
         return RedirectResponse("/branch-admin/events?error=unauthorized_event", status_code=303)
 
     mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).order_by(BalMandal.name).all()

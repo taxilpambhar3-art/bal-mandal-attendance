@@ -104,9 +104,11 @@
          style="{{ '' if ws.can_record else 'display:none;' }}">
         <i class="bi bi-camera-video-fill me-1"></i>Record Event Attendance (Face Scanner)
       </a>
+      {% if can_view_event_report(user, featured_event) %}
       <a href="/branch-admin/events/{{ featured_event.id }}/attendance" class="btn btn-outline-primary btn-sm fw-semibold bg-white border px-3 py-2">
         <i class="bi bi-bar-chart-fill me-1"></i>View Event Attendance Report
       </a>
+      {% endif %}
       <a href="/branch-admin/events" class="btn btn-outline-success btn-sm fw-semibold bg-white border px-3 py-2">
         <i class="bi bi-calendar-range me-1"></i>All Events
       </a>
@@ -319,12 +321,14 @@
                style="font-size: 11px; {{ '' if ws.can_record else 'display:none;' }}">
               <i class="bi bi-camera-video-fill me-1"></i>Record Attendance (હાજરી પૂરો)
             </a>
+            {% if can_view_event_report(user, evt) %}
             <a href="/branch-admin/events/{{ evt.id }}/attendance" 
                class="btn btn-outline-primary btn-xs fw-semibold py-1 px-2" 
                style="font-size: 11px;" 
                title="View Event Attendance Report">
               <i class="bi bi-bar-chart-fill"></i>
             </a>
+            {% endif %}
           </div>
         </div>
       </div>

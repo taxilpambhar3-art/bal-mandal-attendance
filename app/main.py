@@ -16,6 +16,7 @@ from .auth import ROLE_HOME, ROLE_LABEL, ROLE_THEME, heal_password_hashes
 from .database import Base, SessionLocal, engine, DATA_DIR
 from .deps import AuthRedirect
 from .models import AppSetting, Attendance, BalMandal, Branch, Child, Event, StoredPhoto, User
+from .report_utils import user_can_view_event_report
 from .routers import auth, branch_admin, dossier, notifications, sanchalak, spotlight, super_admin
 from .seed import seed_if_empty
 from .settings_utils import APP_UPDATE_HIGHLIGHTS, LATEST_ANDROID_VERSION, LATEST_ANDROID_VERSION_CODE, LATEST_APK_URL
@@ -97,6 +98,7 @@ templates.env.globals.update(
     gujarati_month=gujarati_month,
     week_number_for=week_number_for,
     format_dt=format_dt,
+    can_view_event_report=user_can_view_event_report,
 )
 
 # share templates with routers
