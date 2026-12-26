@@ -1609,7 +1609,7 @@ table.mock tbody tr:hover {
 
 @keyframes pwaSlideUp {
   from {
-    transform: translateY(120%);
+    transform: translateY(14px);
     opacity: 0;
   }
   to {

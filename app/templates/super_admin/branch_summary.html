@@ -18,7 +18,7 @@
       {{ week.date.strftime('%d %B %Y') }} ({{ week.week_label }})
     </small>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex gap-2 flex-wrap">
     <a href="javascript:void(0)" onclick="openDossier('branch', {{ branch.id }})" class="btn btn-outline-danger btn-sm fw-semibold shadow-sm" title="View Full Branch Details">
       <i class="bi bi-info-circle me-1"></i>Branch Details
     </a>
@@ -127,7 +127,7 @@
                     <div class="progress-bar {% if m.rate >= 75 %}bg-success{% elif m.rate >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
                          style="width: {{ m.rate }}%;"></div>
                   </div>
-                  <span class="fw-bold" style="font-size: 11.5px;">{{ m.rate }}%</span>
+                  <span class="fw-bold" style="font-size: 12px;">{{ m.rate }}%</span>
                 </div>
               </td>
             </tr>
@@ -157,7 +157,7 @@
             <i class="bi bi-person-badge fs-5"></i>
           </div>
           <div>
-            <small class="text-muted d-block" style="font-size:11px;">Branch Admin:</small>
+            <small class="text-muted d-block" style="font-size:12px;">Branch Admin:</small>
             <b class="text-dark" style="font-size:14px;">{{ admin.full_name if admin else 'Not Assigned' }}</b>
           </div>
         </div>
