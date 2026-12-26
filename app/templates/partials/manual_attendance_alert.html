@@ -1,0 +1,68 @@
+{% set _ma_child = request.query_params.get('child_name', 'Child') %}
+{% set _ma_marked = request.query_params.get('marked') %}
+{% set _ma_already = request.query_params.get('already_marked') %}
+{% set _ma_cooldown = request.query_params.get('cooldown') %}
+{% set _ma_remaining = request.query_params.get('remaining') %}
+{% if _ma_marked or _ma_already or _ma_cooldown %}
+  {% if _ma_marked %}
+    {% set _ma_alert_cls = 'alert-success border-success' %}
+    {% set _ma_icon_cls = 'bi-check-circle-fill text-success' %}
+    {% set _ma_toast_bg = '#0f5132' %}
+    {% set _ma_title = 'Your attendance has been marked!' %}
+    {% set _ma_guj = 'તમારી હાજરી પુરાઈ ગઈ છે!' %}
+    {% set _ma_sub = 'Marked present today for' %}
+  {% elif _ma_already %}
+    {% set _ma_alert_cls = 'alert-info border-info' %}
+    {% set _ma_icon_cls = 'bi-check-circle-fill text-primary' %}
+    {% set _ma_toast_bg = '#084298' %}
+    {% set _ma_title = 'Your attendance is already marked today.' %}
+    {% set _ma_guj = 'આજે હાજરી પહેલેથી જ પુરાઈ ગઈ છે' %}
+    {% set _ma_sub = 'Already present today for' %}
+  {% else %}
+    {% set _ma_alert_cls = 'alert-warning border-warning' %}
+    {% set _ma_icon_cls = 'bi-clock-history text-warning' %}
+    {% set _ma_toast_bg = '#664d03' %}
+    {% set _ma_title = 'Your attendance has already been marked.' %}
+    {% set _ma_guj = 'તમારી હાજરી પુરાઈ ગઈ છે' %}
+    {% set _ma_sub = 'Marked recently for' %}
+  {% endif %}
+
+<div class="alert {{ _ma_alert_cls }} alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert" style="font-size:13.5px;">
+  <i class="bi {{ _ma_icon_cls }} fs-5 flex-shrink-0"></i>
+  <div style="min-width:0; word-break:break-word;">
+    <b>{{ _ma_title }}</b> ({{ _ma_guj }}) — {{ _ma_sub }} <b>{{ _ma_child }}</b>{% if _ma_cooldown and _ma_remaining %} (Cooldown: {{ _ma_remaining }}){% endif %}.
+  </div>
+  <button type="button" class="btn-close ms-auto flex-shrink-0" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+
+<div id="manualAttendancePopup" class="position-fixed bottom-0 start-0 end-0 px-3" style="z-index: 1090; margin: 0 auto 74px auto; max-width: 460px; pointer-events: none;">
+  <div class="shadow-lg rounded-4 text-white px-3 py-3 d-flex align-items-center gap-3 border border-light border-opacity-25" style="background: {{ _ma_toast_bg }}; pointer-events: auto;">
+    <i class="bi bi-check-circle-fill fs-3 flex-shrink-0"></i>
+    <div class="flex-grow-1" style="min-width:0; line-height:1.35;">
+      <div class="fw-bold" style="font-size:14.5px;">{{ _ma_title }}</div>
+      <div style="font-size:13px; opacity:0.95;">{{ _ma_guj }} — <b>{{ _ma_child }}</b>{% if _ma_cooldown and _ma_remaining %} ({{ _ma_remaining }}){% endif %}</div>
+    </div>
+    <button type="button" class="btn-close btn-close-white flex-shrink-0" aria-label="Close" onclick="document.getElementById('manualAttendancePopup')?.remove();"></button>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const popup = document.getElementById('manualAttendancePopup');
+    if (popup) {
+      setTimeout(() => {
+        popup.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+        popup.style.opacity = '0';
+        popup.style.transform = 'translateY(10px)';
+        setTimeout(() => popup.remove(), 380);
+      }, 4500);
+    }
+    try {
+      const u = new URL(window.location.href);
+      ['marked', 'already_marked', 'cooldown', 'child_name', 'remaining'].forEach((k) => u.searchParams.delete(k));
+      const clean = u.pathname + (u.searchParams.toString() ? '?' + u.searchParams.toString() : '') + u.hash;
+      window.history.replaceState({}, '', clean);
+    } catch (_) {}
+  })();
+</script>
+{% endif %}
