@@ -1,28 +1,33 @@
 {% extends "partials/shell.html" %}
+{% import "partials/kpi_ring.html" as kpi_ring %}
 {% block title %}Super Admin Dashboard — Bal Mandal{% endblock %}
 {% block sidenav %}{% include "super_admin/_nav.html" %}{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+<div class="hero-command-card d-flex justify-content-between align-items-center flex-wrap gap-3">
   <div>
+    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+      <span class="hero-role-chip"><i class="bi bi-shield-check"></i>Statewide Control</span>
+      <span class="text-muted small fw-semibold">{{ week.week_label }} ({{ gujarati_month(week.month) }}) · {{ week.date.strftime('%d %B %Y') }}</span>
+    </div>
     <h1 class="h5 fw-bold mb-1 text-dark">
-      <i class="bi bi-shield-check text-primary me-2"></i>Super Admin — Consolidated Dashboard
+      Super Admin — Consolidated Dashboard
     </h1>
     <small class="text-muted">
-      Admin: {{ user.full_name }} · {{ week.date.strftime('%d %B %Y') }} · <span class="badge badge-soft-info" style="font-size: 12px;">{{ week.week_label }} ({{ gujarati_month(week.month) }})</span>
+      Welcome, <b>{{ user.full_name }}</b> — statewide overview across all branches &amp; Bal Mandals
     </small>
   </div>
   <div class="d-flex gap-2 flex-wrap">
     <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#scanTimerModal" title="Set Face Scan Re-scan Cooldown Timer">
       <i class="bi bi-clock-history me-1"></i>Scan Timer: {{ cooldown_label }}
     </button>
-    <button type="button" class="btn btn-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#addEventModal">
+    <button type="button" class="btn btn-role-grad btn-sm px-3" data-bs-toggle="modal" data-bs-target="#addEventModal">
       <i class="bi bi-calendar-plus-fill me-1"></i>Add Event
     </button>
-    <button type="button" class="btn btn-primary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#addUserModal">
-      <i class="bi bi-person-plus-fill me-1"></i>Add Staff
+    <button type="button" class="btn btn-light border btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#addUserModal">
+      <i class="bi bi-person-plus-fill text-primary me-1"></i>Add Staff
     </button>
-    <a href="/super-admin/branches/add" class="btn btn-primary btn-sm fw-semibold">
-      <i class="bi bi-building-add me-1"></i>Add Branch
+    <a href="/super-admin/branches/add" class="btn btn-light border btn-sm fw-semibold">
+      <i class="bi bi-building-add text-primary me-1"></i>Add Branch
     </a>
   </div>
 </div>
@@ -152,31 +157,43 @@
 <!-- KPI Cards -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Total Branches</p>
+        <h3>{{ total_branches }}</h3>
+        <small class="text-muted">Statewide active</small>
+      </div>
       <div class="ico bg-primary-subtle text-primary"><i class="bi bi-building-fill"></i></div>
-      <div class="fs-3 fw-bold text-dark lh-1 my-1">{{ total_branches }}</div>
-      <p class="mb-0 text-muted small">Total Branches (Statewide)</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Total Bal Mandals</p>
+        <h3>{{ total_bm }}</h3>
+        <small class="text-muted">Weekly centers</small>
+      </div>
       <div class="ico bg-success-subtle text-success"><i class="bi bi-diagram-3-fill"></i></div>
-      <div class="fs-3 fw-bold text-dark lh-1 my-1">{{ total_bm }}</div>
-      <p class="mb-0 text-muted small">Total Bal Mandals</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Enrolled Children</p>
+        <h3>{{ total_children }}</h3>
+        <small class="text-muted">Active balaks</small>
+      </div>
       <div class="ico bg-warning-subtle text-warning"><i class="bi bi-people-fill"></i></div>
-      <div class="fs-3 fw-bold text-dark lh-1 my-1">{{ total_children }}</div>
-      <p class="mb-0 text-muted small">Total Enrolled Children</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
-      <div class="ico bg-info-subtle text-info"><i class="bi bi-graph-up"></i></div>
-      <div class="fs-3 fw-bold text-dark lh-1 my-1">{{ rate }}%</div>
-      <p class="mb-0 text-muted small">Attendance Rate This Week</p>
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Weekly Turnout</p>
+        <h3>{{ rate }}%</h3>
+        <small class="text-muted">{{ week.week_label }}</small>
+      </div>
+      {{ kpi_ring.ring(rate, '#9F1D24', '#E9DFD3', 48) }}
     </div>
   </div>
 </div>

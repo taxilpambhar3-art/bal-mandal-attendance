@@ -1,39 +1,48 @@
 {% extends "partials/shell.html" %}
+{% import "partials/kpi_ring.html" as kpi_ring %}
 {% block title %}Branch Dashboard — Bal Mandal{% endblock %}
 {% block sidenav %}{% include "branch_admin/_nav.html" %}{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <div>
-    <h5 class="fw-bold mb-1">
-      <i class="bi bi-building-fill text-success me-2"></i>{{ branch.name if branch else 'Branch' }} — Dashboard
-    </h5>
-    <small class="text-muted d-block">
-      Admin: {{ user.full_name }} · {{ week.date.strftime('%d %B %Y') }} · <span class="badge badge-soft-info">{{ week.week_label }} ({{ gujarati_month(week.month) }})</span>
-    </small>
-    <!-- Branch Summary directly below the branch name -->
-    {% if branch %}
-    <div class="mt-2 p-2 px-3 bg-light rounded-3 border d-flex flex-wrap gap-3 align-items-center" style="font-size:12px;">
-      <span><i class="bi bi-upc-scan text-primary me-1"></i><b>Code:</b> {{ branch.code }}</span>
-      <span><i class="bi bi-geo-alt-fill text-danger me-1"></i><b>City:</b> {{ branch.city }}</span>
-      {% if branch.phone %}<span><i class="bi bi-telephone text-secondary me-1"></i><b>Phone:</b> {{ branch.phone }}</span>{% endif %}
-      <span><i class="bi bi-diagram-3 text-success me-1"></i><b>Bal Mandals:</b> {{ total_mandals }}</span>
-      <span><i class="bi bi-person-badge text-primary me-1"></i><b>Sanchalaks:</b> {{ total_sanchalaks }}</span>
-      <span><i class="bi bi-people text-warning me-1"></i><b>Total Children:</b> {{ total_children }}</span>
-      <span class="badge badge-soft-success fw-bold"><i class="bi bi-check2-circle me-1"></i>{{ present }} Present ({{ rate }}%)</span>
+<div class="hero-command-card">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+        <span class="hero-role-chip"><i class="bi bi-building-fill"></i>{{ branch.name if branch else 'Branch' }}</span>
+        <span class="text-muted small fw-semibold">{{ week.week_label }} ({{ gujarati_month(week.month) }}) · {{ week.date.strftime('%d %B %Y') }}</span>
+      </div>
+      <h5 class="fw-bold mb-1 text-dark">
+        {{ branch.name if branch else 'Branch' }} — Dashboard
+      </h5>
+      <small class="text-muted d-block">
+        Welcome, <b>{{ user.full_name }}</b> — manage mandals, sanchalaks &amp; live attendance
+      </small>
     </div>
-    {% endif %}
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="/branch-admin/face-scan" class="btn btn-role-grad btn-sm px-3 py-2">
+        <i class="bi bi-camera-video-fill me-1"></i>Start Face Scan
+      </a>
+      <a href="/branch-admin/children/add" class="btn btn-light border btn-sm fw-semibold px-3 py-2">
+        <i class="bi bi-person-plus-fill text-success me-1"></i>Add Child
+      </a>
+      <button type="button" class="btn btn-light border btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#addBranchEventModal">
+        <i class="bi bi-calendar-plus-fill text-primary me-1"></i>Add Event
+      </button>
+      <a href="/branch-admin/bal-mandals/add" class="btn btn-light border btn-sm fw-semibold px-3 py-2">
+        <i class="bi bi-plus-lg text-success me-1"></i>New Mandal
+      </a>
+    </div>
   </div>
-  <div class="d-flex gap-2 flex-wrap">
-    <button type="button" class="btn btn-primary btn-sm fw-bold shadow-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#addBranchEventModal">
-      <i class="bi bi-calendar-plus-fill me-1"></i>Add Event
-    </button>
-    <a href="/branch-admin/children/add" class="btn btn-warning btn-sm fw-bold shadow-sm px-3 py-2">
-      <i class="bi bi-person-plus-fill me-1"></i>Add New Child
-    </a>
-    <a href="/branch-admin/bal-mandals/add" class="btn btn-success btn-sm fw-bold shadow-sm px-3 py-2">
-      <i class="bi bi-plus-lg me-1"></i>New Mandal
-    </a>
+  {% if branch %}
+  <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-3 align-items-center" style="font-size:12px;">
+    <span><i class="bi bi-upc-scan text-primary me-1"></i><b>Code:</b> {{ branch.code }}</span>
+    <span><i class="bi bi-geo-alt-fill text-danger me-1"></i><b>City:</b> {{ branch.city }}</span>
+    {% if branch.phone %}<span><i class="bi bi-telephone text-secondary me-1"></i><b>Phone:</b> {{ branch.phone }}</span>{% endif %}
+    <span><i class="bi bi-diagram-3 text-success me-1"></i><b>Bal Mandals:</b> {{ total_mandals }}</span>
+    <span><i class="bi bi-person-badge text-primary me-1"></i><b>Sanchalaks:</b> {{ total_sanchalaks }}</span>
+    <span><i class="bi bi-people text-warning me-1"></i><b>Total Children:</b> {{ total_children }}</span>
+    <span class="badge badge-soft-success fw-bold"><i class="bi bi-check2-circle me-1"></i>{{ present }} Present ({{ rate }}%)</span>
   </div>
+  {% endif %}
 </div>
 
 {% if featured_event and not featured_event.is_completed %}
@@ -191,31 +200,43 @@
 <!-- KPI Cards -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Total Bal Mandals</p>
+        <h3>{{ total_mandals }}</h3>
+        <small class="text-muted">Active centers</small>
+      </div>
       <div class="ico bg-success-subtle text-success"><i class="bi bi-diagram-3-fill"></i></div>
-      <h3>{{ total_mandals }}</h3>
-      <p>Total Bal Mandals</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Total Sanchalaks</p>
+        <h3>{{ total_sanchalaks }}</h3>
+        <small class="text-muted">Branch coordinators</small>
+      </div>
       <div class="ico bg-primary-subtle text-primary"><i class="bi bi-person-badge-fill"></i></div>
-      <h3>{{ total_sanchalaks }}</h3>
-      <p>Total Sanchalaks (Staff)</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Enrolled Children</p>
+        <h3>{{ total_children }}</h3>
+        <small class="text-muted">Active balaks</small>
+      </div>
       <div class="ico bg-warning-subtle text-warning"><i class="bi bi-people-fill"></i></div>
-      <h3>{{ total_children }}</h3>
-      <p>Total Registered Children</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
-      <div class="ico bg-info-subtle text-info"><i class="bi bi-check2-circle"></i></div>
-      <h3>{{ present }} <small class="fs-6 text-muted">({{ rate }}%)</small></h3>
-      <p>Present This Week ({{ week.week_label }})</p>
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Present ({{ week.week_label }})</p>
+        <h3>{{ present }}</h3>
+        <small class="text-muted">Turnout rate</small>
+      </div>
+      {{ kpi_ring.ring(rate, '#047857', '#E9DFD3', 48) }}
     </div>
   </div>
 </div>

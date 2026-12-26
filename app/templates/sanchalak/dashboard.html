@@ -1,24 +1,32 @@
 {% extends "partials/shell.html" %}
+{% import "partials/kpi_ring.html" as kpi_ring %}
 {% block title %}Sanchalak Dashboard — Bal Mandal{% endblock %}
 {% block sidenav %}{% include "sanchalak/_nav.html" %}{% endblock %}
 {% block content %}
-<!-- Top Header Banner -->
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+<!-- Top Hero Command Card -->
+<div class="hero-command-card d-flex justify-content-between align-items-center flex-wrap gap-3">
   <div>
-    <h5 class="fw-bold mb-1">
-      <i class="bi bi-person-badge-fill text-warning me-2"></i>{{ mandal.name if mandal else 'Bal Mandal' }} — Dashboard
+    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+      <span class="hero-role-chip"><i class="bi bi-person-badge-fill"></i>{{ mandal.name if mandal else 'Bal Mandal' }}</span>
+      <span class="text-muted small fw-semibold">{{ week.week_label }} ({{ gujarati_month(week.month) }}) · {{ week.date.strftime('%d %B %Y') }}</span>
+    </div>
+    <h5 class="fw-bold mb-1 text-dark">
+      {{ mandal.name if mandal else 'Bal Mandal' }} — Dashboard
     </h5>
     <small class="text-muted">
-      Sanchalak: {{ user.full_name }} · {{ week.date.strftime('%d %B %Y') }} · <span class="badge badge-soft-info">{{ week.week_label }} ({{ gujarati_month(week.month) }})</span>
+      Welcome, <b>{{ user.full_name }}</b> — run weekly Face Scan &amp; track your Balaks
     </small>
   </div>
   <div class="d-flex gap-2 flex-wrap">
-    <button type="button" class="btn btn-primary btn-sm fw-bold shadow-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#addSanchalakEventModal">
-      <i class="bi bi-calendar-plus-fill me-1"></i>Add Event
-    </button>
-    <a href="/sanchalak/face-scan" class="btn btn-warning btn-sm fw-bold shadow-sm px-3 py-2">
+    <a href="/sanchalak/face-scan" class="btn btn-role-grad btn-sm px-3 py-2">
       <i class="bi bi-camera-video-fill me-1"></i>Start Face Scan Attendance
     </a>
+    <a href="/sanchalak/children/add" class="btn btn-light border btn-sm fw-semibold px-3 py-2">
+      <i class="bi bi-person-plus-fill text-warning me-1"></i>Enroll Child
+    </a>
+    <button type="button" class="btn btn-light border btn-sm fw-semibold px-3 py-2" data-bs-toggle="modal" data-bs-target="#addSanchalakEventModal">
+      <i class="bi bi-calendar-plus-fill text-primary me-1"></i>Add Event
+    </button>
   </div>
 </div>
 
@@ -177,31 +185,43 @@
 <!-- KPI Stat Cards -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Enrolled Children</p>
+        <h3>{{ total }}</h3>
+        <small class="text-muted">Active balaks</small>
+      </div>
       <div class="ico bg-warning-subtle text-warning"><i class="bi bi-people-fill"></i></div>
-      <h3>{{ total }}</h3>
-      <p>Total Registered Children</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Present ({{ week.week_label }})</p>
+        <h3>{{ present }}</h3>
+        <small class="text-muted">Face verified</small>
+      </div>
       <div class="ico bg-success-subtle text-success"><i class="bi bi-check-circle-fill"></i></div>
-      <h3>{{ present }}</h3>
-      <p>Present This Week ({{ week.week_label }})</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Absent This Week</p>
+        <h3>{{ absent }}</h3>
+        <small class="text-muted">Pending follow-up</small>
+      </div>
       <div class="ico bg-danger-subtle text-danger"><i class="bi bi-x-circle-fill"></i></div>
-      <h3>{{ absent }}</h3>
-      <p>Absent This Week</p>
     </div>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="stat-card">
-      <div class="ico bg-primary-subtle text-primary"><i class="bi bi-graph-up-arrow"></i></div>
-      <h3>{{ rate }}%</h3>
-      <p>Attendance Rate</p>
+    <div class="stat-card kpi-card-flex">
+      <div class="min-w-0">
+        <p class="mt-0 mb-1">Attendance Rate</p>
+        <h3>{{ rate }}%</h3>
+        <small class="text-muted">{{ week.week_label }}</small>
+      </div>
+      {{ kpi_ring.ring(rate, '#D97706', '#E9DFD3', 48) }}
     </div>
   </div>
 </div>
