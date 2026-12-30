@@ -306,7 +306,7 @@
             ${eventMetaHtml}
             <div class="d-flex align-items-center justify-content-between mt-2 pt-1 border-top" style="font-size: 11px;">
               <span class="text-muted"><i class="bi bi-person me-1"></i>${escapeHtml(n.creator_name)}</span>
-              <a href="${escapeHtml(n.link_url || '/')}" class="text-primary fw-bold text-decoration-none">View Event <i class="bi bi-arrow-right"></i></a>
+              <a href="${escapeHtml(n.link_url || '/')}" class="text-primary fw-bold text-decoration-none">${n.notification_type === 'course_added' ? 'Open Course' : 'View Event'} <i class="bi bi-arrow-right"></i></a>
             </div>
           </div>
         </div>

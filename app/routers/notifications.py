@@ -62,6 +62,54 @@ def create_event_notification(db: Session, event: Event, creator: User, custom_m
     return notif
 
 
+def create_course_notification(
+    db: Session,
+    *,
+    title: str,
+    category: str,
+    target_grade: str,
+    description: str,
+    original_filename: Optional[str],
+    creator: User,
+) -> AppNotification:
+    """
+    Dispatch an in-app and device notification to all Branch Admins and Sanchalaks
+    whenever Super Admin publishes a new Course Material.
+    """
+    notif_title = f"📚 New Course Material: {title}"
+    meta_parts = [p for p in [category, target_grade] if p]
+    if original_filename:
+        meta_parts.append(f"File: {original_filename}")
+    details_line = " · ".join(meta_parts)
+
+    clean_desc = (description or "").strip()
+    if clean_desc and len(clean_desc) > 220:
+        clean_desc = clean_desc[:217].rstrip() + "..."
+    full_message = f"{clean_desc}\n\n{details_line}" if clean_desc else details_line
+
+    notif = AppNotification(
+        title=notif_title[:200],
+        message=full_message,
+        notification_type="course_added",
+        event_id=None,
+        branch_id=None,
+        bal_mandal_id=None,
+        target_role="branch_sanchalak",
+        link_url="/sanchalak/courses",
+        created_by_id=creator.id,
+        created_at=ist_now(),
+        is_active=True,
+    )
+    db.add(notif)
+    db.commit()
+    db.refresh(notif)
+
+    # Mark as already read for the publishing Super Admin so they aren't alerted for their own upload
+    db.add(UserNotificationRead(user_id=creator.id, notification_id=notif.id))
+    db.commit()
+    return notif
+
+
 def time_ago_str(dt: datetime) -> str:
     """Returns a friendly relative time string (e.g. 'Just now', '5m ago', '2h ago')."""
     if not dt:
@@ -105,7 +153,7 @@ def list_notifications(
                 AppNotification.branch_id.is_(None),
                 AppNotification.branch_id == user.branch_id,
             ),
-            AppNotification.target_role.in_(["all", "branch_admin"]),
+            AppNotification.target_role.in_(["all", "branch_admin", "branch_sanchalak"]),
         )
     elif user.role == "sanchalak":
         mandal_id = user.bal_mandal_id
@@ -113,7 +161,7 @@ def list_notifications(
         query = query.filter(
             or_(AppNotification.branch_id.is_(None), AppNotification.branch_id == b_id),
             or_(AppNotification.bal_mandal_id.is_(None), AppNotification.bal_mandal_id == mandal_id),
-            AppNotification.target_role.in_(["all", "sanchalak"]),
+            AppNotification.target_role.in_(["all", "sanchalak", "branch_sanchalak"]),
         )
 
     # Latest 25 notifications
@@ -155,13 +203,21 @@ def list_notifications(
                 "is_completed": n.event.is_completed,
             }
 
+        resolved_link = n.link_url or "/"
+        if n.notification_type == "course_added":
+            resolved_link = {
+                "super_admin": "/super-admin/courses",
+                "branch_admin": "/branch-admin/courses",
+                "sanchalak": "/sanchalak/courses",
+            }.get(user.role, "/sanchalak/courses")
+
         items.append({
             "id": n.id,
             "title": n.title,
             "message": n.message,
             "notification_type": n.notification_type,
             "event_id": n.event_id,
-            "link_url": n.link_url or "/",
+            "link_url": resolved_link,
             "created_at": n.created_at.strftime("%Y-%m-%d %H:%M:%S") if n.created_at else "",
             "time_ago": time_ago_str(n.created_at),
             "creator_name": creator_name,

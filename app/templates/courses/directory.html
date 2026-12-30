@@ -140,6 +140,8 @@
               <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-file-earmark-pdf-fill me-1"></i>PDF</span>
             {% elif t == 'video' %}
               <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-play-circle-fill me-1"></i>Video</span>
+            {% elif t == 'audio' %}
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="bi bi-music-note-beamed me-1"></i>Audio</span>
             {% elif t == 'image' %}
               <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-image-fill me-1"></i>Image</span>
             {% elif t == 'link' %}
@@ -279,7 +281,10 @@
         <div id="readCourseMediaWrap" class="d-none"></div>
       </div>
       <div class="modal-footer bg-light py-2">
-        <a id="readCourseDownloadBtn" href="#" class="btn btn-outline-secondary btn-sm fw-semibold d-none" data-no-loader>
+        <a id="readCourseOpenFileBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm fw-semibold d-none" data-no-loader>
+          <i class="bi bi-arrows-fullscreen me-1"></i>Open Full Screen
+        </a>
+        <a id="readCourseDownloadBtn" href="#" download class="btn btn-outline-secondary btn-sm fw-semibold d-none" data-no-loader>
           <i class="bi bi-download me-1"></i>Download File
         </a>
         <a id="readCourseExternalBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-semibold d-none" data-no-loader>
@@ -413,58 +418,179 @@
 
 {% block scripts %}
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-  document.querySelectorAll('.course-read-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const d = btn.dataset;
-      document.getElementById('readCourseModalTitle').textContent = d.title || 'Course Material';
-      document.getElementById('readCourseModalMeta').textContent = `${d.category || 'General'} · ${d.grade || 'All Grades'}`;
+(function() {
+  function esc(val) {
+    return String(val || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
-      const descWrap = document.getElementById('readCourseDescWrap');
-      const descEl = document.getElementById('readCourseDesc');
-      if (d.desc && d.desc.trim()) {
-        descEl.textContent = d.desc;
-        descWrap.classList.remove('d-none');
+  function fileExt(name) {
+    const clean = String(name || '').split('?')[0].toLowerCase();
+    const dot = clean.lastIndexOf('.');
+    return dot >= 0 ? clean.slice(dot) : '';
+  }
+
+  function openReadModal(btn) {
+    const d = btn.dataset;
+    const modalEl = document.getElementById('readCourseModal');
+    if (!modalEl) return;
+
+    document.getElementById('readCourseModalTitle').textContent = d.title || 'Course Material';
+    document.getElementById('readCourseModalMeta').textContent = `${d.category || 'General'} · ${d.grade || 'All Grades'}`;
+
+    const descWrap = document.getElementById('readCourseDescWrap');
+    const descEl = document.getElementById('readCourseDesc');
+    const hasDesc = Boolean(d.desc && d.desc.trim());
+    if (hasDesc) {
+      descEl.textContent = d.desc;
+      descWrap.classList.remove('d-none');
+    } else {
+      descWrap.classList.add('d-none');
+    }
+
+    const mediaWrap = document.getElementById('readCourseMediaWrap');
+    const openFileBtn = document.getElementById('readCourseOpenFileBtn');
+    const dlBtn = document.getElementById('readCourseDownloadBtn');
+    const extBtn = document.getElementById('readCourseExternalBtn');
+
+    mediaWrap.innerHTML = '';
+    mediaWrap.classList.add('d-none');
+    openFileBtn.classList.add('d-none');
+    dlBtn.classList.add('d-none');
+    extBtn.classList.add('d-none');
+
+    if (d.file) {
+      const inlineUrl = `/courses/files/${encodeURIComponent(d.file)}`;
+      const dlUrl = `${inlineUrl}?download=1`;
+      const origName = d.orig || d.file;
+      const ext = fileExt(origName);
+
+      openFileBtn.href = inlineUrl;
+      openFileBtn.classList.remove('d-none');
+      dlBtn.href = dlUrl;
+      dlBtn.setAttribute('download', origName);
+      dlBtn.classList.remove('d-none');
+
+      const isPdf = d.type === 'pdf' || ext === '.pdf';
+      const isImg = d.type === 'image' || ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'].includes(ext);
+      const isVid = d.type === 'video' || ['.mp4', '.webm', '.mov', '.mkv', '.avi'].includes(ext);
+      const isAud = d.type === 'audio' || ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac'].includes(ext);
+      const isTxt = ['.txt', '.md', '.csv', '.json', '.log', '.xml', '.yml', '.yaml'].includes(ext);
+
+      if (isPdf) {
+        mediaWrap.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
+            <small class="text-muted fw-semibold"><i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>${esc(origName)}</small>
+            <a href="${inlineUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-xs fw-semibold" data-no-loader>
+              <i class="bi bi-box-arrow-up-right me-1"></i>Open PDF in New Tab
+            </a>
+          </div>
+          <iframe src="${inlineUrl}#view=FitH&navpanes=0" style="width:100%;height:500px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;" title="PDF Preview"></iframe>
+        `;
+        mediaWrap.classList.remove('d-none');
+      } else if (isImg) {
+        mediaWrap.innerHTML = `
+          <div class="text-center">
+            <img src="${inlineUrl}" class="img-fluid rounded-3 border shadow-sm" style="max-height:500px;" alt="${esc(origName)}">
+          </div>
+        `;
+        mediaWrap.classList.remove('d-none');
+      } else if (isVid) {
+        mediaWrap.innerHTML = `
+          <video src="${inlineUrl}" controls playsinline class="w-100 rounded-3 border bg-dark" style="max-height:440px;"></video>
+        `;
+        mediaWrap.classList.remove('d-none');
+      } else if (isAud) {
+        mediaWrap.innerHTML = `
+          <div class="p-3 bg-light rounded-3 border">
+            <div class="small fw-bold text-dark mb-2"><i class="bi bi-music-note-beamed text-primary me-1"></i>${esc(origName)}</div>
+            <audio src="${inlineUrl}" controls class="w-100"></audio>
+          </div>
+        `;
+        mediaWrap.classList.remove('d-none');
+      } else if (isTxt) {
+        mediaWrap.innerHTML = `
+          <div class="p-3 bg-light rounded-3 border">
+            <div class="small fw-bold text-secondary mb-2"><i class="bi bi-file-text me-1"></i>${esc(origName)}</div>
+            <pre id="readCourseTextBody" class="mb-0 text-dark" style="max-height:380px;overflow:auto;white-space:pre-wrap;font-size:13px;">Loading file contents...</pre>
+          </div>
+        `;
+        mediaWrap.classList.remove('d-none');
+        fetch(inlineUrl)
+          .then(r => r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status)))
+          .then(txt => {
+            const el = document.getElementById('readCourseTextBody');
+            if (el) el.textContent = txt || '(Empty file)';
+          })
+          .catch(() => {
+            const el = document.getElementById('readCourseTextBody');
+            if (el) el.textContent = 'Preview unavailable. Use Download File below to open.';
+          });
       } else {
-        descWrap.classList.add('d-none');
+        mediaWrap.innerHTML = `
+          <div class="p-4 bg-light rounded-3 border text-center">
+            <i class="bi bi-file-earmark-richtext fs-1 text-primary d-block mb-2"></i>
+            <div class="fw-bold text-dark mb-1">${esc(origName)}</div>
+            <p class="small text-muted mb-3">Click Open Full Screen or Download File to read this document.</p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+              <a href="${inlineUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-semibold" data-no-loader>
+                <i class="bi bi-box-arrow-up-right me-1"></i>Open File
+              </a>
+              <a href="${dlUrl}" download="${esc(origName)}" class="btn btn-outline-secondary btn-sm fw-semibold" data-no-loader>
+                <i class="bi bi-download me-1"></i>Download
+              </a>
+            </div>
+          </div>
+        `;
+        mediaWrap.classList.remove('d-none');
       }
+    }
 
-      const mediaWrap = document.getElementById('readCourseMediaWrap');
-      const dlBtn = document.getElementById('readCourseDownloadBtn');
-      const extBtn = document.getElementById('readCourseExternalBtn');
-      mediaWrap.innerHTML = '';
-      mediaWrap.classList.add('d-none');
-      dlBtn.classList.add('d-none');
-      extBtn.classList.add('d-none');
-
-      if (d.file) {
-        const inlineUrl = `/courses/files/${encodeURIComponent(d.file)}`;
-        dlBtn.href = `${inlineUrl}?download=1`;
-        dlBtn.classList.remove('d-none');
-        if (d.type === 'pdf') {
-          mediaWrap.innerHTML = `<iframe src="${inlineUrl}" style="width:100%;height:480px;border:1px solid #e2e8f0;border-radius:10px;" title="PDF Preview"></iframe>`;
-          mediaWrap.classList.remove('d-none');
-        } else if (d.type === 'image') {
-          mediaWrap.innerHTML = `<div class="text-center"><img src="${inlineUrl}" class="img-fluid rounded-3 border shadow-sm" alt="Material Image"></div>`;
-          mediaWrap.classList.remove('d-none');
-        } else if (d.type === 'video') {
-          mediaWrap.innerHTML = `<video src="${inlineUrl}" controls class="w-100 rounded-3 border" style="max-height:420px;"></video>`;
-          mediaWrap.classList.remove('d-none');
-        }
+    if (d.url) {
+      extBtn.href = d.url;
+      extBtn.classList.remove('d-none');
+      if (!d.file && !hasDesc) {
+        mediaWrap.innerHTML = `
+          <div class="p-4 bg-light rounded-3 border text-center">
+            <i class="bi bi-link-45deg fs-1 text-primary d-block mb-2"></i>
+            <div class="fw-bold text-dark mb-1">External Course Resource</div>
+            <div class="small text-muted text-break mb-3">${esc(d.url)}</div>
+            <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-semibold" data-no-loader>
+              <i class="bi bi-box-arrow-up-right me-1"></i>Open Resource Link
+            </a>
+          </div>
+        `;
+        mediaWrap.classList.remove('d-none');
       }
+    }
 
-      if (d.url) {
-        extBtn.href = d.url;
-        extBtn.classList.remove('d-none');
-      }
+    if (!d.file && !d.url && !hasDesc) {
+      mediaWrap.innerHTML = `
+        <div class="p-3 bg-light rounded-3 border text-muted small text-center">
+          No reading notes or file attached to this course entry.
+        </div>
+      `;
+      mediaWrap.classList.remove('d-none');
+    }
 
-      bootstrap.Modal.getOrCreateInstance(document.getElementById('readCourseModal')).show();
-    });
-  });
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }
 
-  document.querySelectorAll('.course-edit-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const d = btn.dataset;
+  document.addEventListener('click', (e) => {
+    const readBtn = e.target.closest('.course-read-btn');
+    if (readBtn) {
+      e.preventDefault();
+      openReadModal(readBtn);
+      return;
+    }
+    const editBtn = e.target.closest('.course-edit-btn');
+    if (editBtn) {
+      e.preventDefault();
+      const d = editBtn.dataset;
       document.getElementById('editCourseForm').action = `/super-admin/courses/${d.id}/edit`;
       document.getElementById('editCourseTitle').value = d.title || '';
       document.getElementById('editCourseCategory').value = d.category || 'General';
@@ -472,8 +598,18 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('editCourseUrl').value = d.url || '';
       document.getElementById('editCourseDesc').value = d.desc || '';
       bootstrap.Modal.getOrCreateInstance(document.getElementById('editCourseModal')).show();
-    });
+    }
   });
-});
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const readModal = document.getElementById('readCourseModal');
+    if (readModal) {
+      readModal.addEventListener('hidden.bs.modal', () => {
+        const mediaWrap = document.getElementById('readCourseMediaWrap');
+        if (mediaWrap) mediaWrap.innerHTML = '';
+      });
+    }
+  });
+})();
 </script>
 {% endblock %}

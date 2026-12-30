@@ -16,8 +16,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..database import UPLOAD_DIR, get_db
 from ..deps import login_required, role_required
-from ..models import CourseFile, CourseMaterial, User
+from ..models import AppNotification, CourseFile, CourseMaterial, User
 from ..weeks import current_week_info
+from .notifications import create_course_notification
 
 router = APIRouter(tags=["courses"])
 templates: Jinja2Templates | None = None
@@ -46,10 +47,43 @@ MATERIAL_TYPES = [
     ("pdf", "PDF Document"),
     ("document", "Document / File"),
     ("video", "Video / Session"),
+    ("audio", "Audio / Katha"),
     ("image", "Image / Poster"),
     ("link", "External Link"),
     ("notes", "Reading Notes"),
 ]
+
+_EXT_MIME_FALLBACK = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+}
+
+
+def _resolve_mime_type(filename: str, content_type: Optional[str]) -> str:
+    ext = Path(filename or "").suffix.lower()
+    clean_ct = (content_type or "").strip()
+    if clean_ct and clean_ct != "application/octet-stream":
+        return clean_ct[:120]
+    guessed = mimetypes.guess_type(filename or "")[0]
+    if guessed:
+        return guessed[:120]
+    return _EXT_MIME_FALLBACK.get(ext, "application/octet-stream")[:120]
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB raw input (auto-compressed on save)
 
@@ -72,6 +106,8 @@ def _infer_material_type(filename: str, content_type: str, fallback: str) -> str
         return "image"
     if ext in {".mp4", ".webm", ".mov", ".mkv", ".avi"} or content_type.startswith("video/"):
         return "video"
+    if ext in {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".opus", ".flac"} or content_type.startswith("audio/"):
+        return "audio"
     return fallback or "document"
 
 
@@ -138,7 +174,7 @@ def _save_course_upload(db: Session, upload: UploadFile) -> tuple[str, str, int,
         stem = Path(orig_name).stem[: max(1, 255 - len(ext))]
         orig_name = f"{stem}{ext}"
     safe_name = f"course_{uuid.uuid4().hex[:14]}{ext}"
-    ctype = (upload.content_type or mimetypes.guess_type(orig_name)[0] or "application/octet-stream")[:120]
+    ctype = _resolve_mime_type(orig_name, upload.content_type)
 
     original_size = len(raw)
     stored_bytes, is_compressed = _auto_compress_bytes(raw, orig_name, ctype)
@@ -361,6 +397,21 @@ def super_admin_course_add(
         print("Course publish DB error:", exc)
         db.rollback()
         return RedirectResponse("/super-admin/courses?error=save_failed", status_code=303)
+
+    try:
+        create_course_notification(
+            db,
+            title=item.title,
+            category=item.category,
+            target_grade=item.target_grade,
+            description=item.description or "",
+            original_filename=item.original_filename,
+            creator=user,
+        )
+    except Exception as exc:
+        print("Course notification dispatch warning:", exc)
+        db.rollback()
+
     return RedirectResponse("/super-admin/courses?added=1", status_code=303)
 
 
@@ -435,6 +486,10 @@ def super_admin_course_delete(
 ):
     item = db.get(CourseMaterial, material_id)
     if item:
+        db.query(AppNotification).filter(
+            AppNotification.notification_type == "course_added",
+            AppNotification.title == f"📚 New Course Material: {item.title}"[:200],
+        ).update({"is_active": False}, synchronize_session=False)
         _delete_course_file(db, item.file_name)
         db.delete(item)
         db.commit()
@@ -453,7 +508,7 @@ def serve_course_file(
     mat = db.query(CourseMaterial).filter(CourseMaterial.file_name == safe_name).first()
     display_name = (mat.original_filename if mat and mat.original_filename else safe_name).replace('"', "")
     disposition = "attachment" if download else "inline"
-    ctype = (cf.content_type if cf else None) or mimetypes.guess_type(display_name)[0] or "application/octet-stream"
+    ctype = _resolve_mime_type(display_name, cf.content_type if cf else None)
     headers = {
         "Content-Disposition": f'{disposition}; filename="{display_name}"',
         "Cache-Control": "private, max-age=3600",
