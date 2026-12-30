@@ -58,24 +58,6 @@
             {% if r.admin %}
             <div>
               <b>{{ r.admin.full_name }}</b>
-              {% if r.admin.role == 'branch_admin' %}
-              <span class="badge badge-soft-primary ms-1" style="font-size:10px;"><i class="bi bi-building me-1"></i>Branch Admin</span>
-              {% elif r.admin.role == 'sanchalak' %}
-              <span class="badge badge-soft-success ms-1" style="font-size:10px;"><i class="bi bi-person-badge me-1"></i>Sanchalak</span>
-              {% elif r.admin.role == 'super_admin' %}
-              <span class="badge badge-soft-danger ms-1" style="font-size:10px;"><i class="bi bi-shield-check me-1"></i>Super Admin</span>
-              {% else %}
-              <span class="badge bg-light text-dark ms-1" style="font-size:10px;">{{ r.admin.role }}</span>
-              {% endif %}
-            </div>
-            <!-- Branch User ID & Password display -->
-            <div class="mt-1 d-flex flex-wrap gap-1 align-items-center" style="font-size:11px;">
-              <span class="badge bg-light text-dark border">
-                <i class="bi bi-person-badge-fill text-primary me-1"></i>User ID: <b>{{ r.admin.username }}</b>
-              </span>
-              <span class="badge bg-light text-secondary border" title="Login Password">
-                <i class="bi bi-key-fill text-warning me-1"></i>Pass: <code>branch123</code>
-              </span>
             </div>
             {% if r.admin.mobile %}
             <small class="text-muted d-block mt-1"><i class="bi bi-telephone me-1"></i>{{ r.admin.mobile }}</small>
