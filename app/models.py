@@ -342,3 +342,41 @@ class CourseMaterial(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     creator = relationship("User", foreign_keys=[created_by_id])
+
+
+class WhatsAppGroup(Base):
+    __tablename__ = "whatsapp_groups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(160))
+    branch_id: Mapped[Optional[int]] = mapped_column(ForeignKey("branches.id", ondelete="CASCADE"), nullable=True, index=True)
+    bal_mandal_id: Mapped[Optional[int]] = mapped_column(ForeignKey("bal_mandals.id", ondelete="CASCADE"), nullable=True, index=True)
+    audience: Mapped[str] = mapped_column(String(80), default="All Parents")
+    invite_link: Mapped[str] = mapped_column(String(500), default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now)
+
+    branch = relationship("Branch", foreign_keys=[branch_id])
+    bal_mandal = relationship("BalMandal", foreign_keys=[bal_mandal_id])
+    creator = relationship("User", foreign_keys=[created_by_id])
+
+
+class BroadcastLog(Base):
+    __tablename__ = "broadcast_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    template_type: Mapped[str] = mapped_column(String(40), default="custom")
+    message: Mapped[str] = mapped_column(Text, default="")
+    target_group_id: Mapped[Optional[int]] = mapped_column(ForeignKey("whatsapp_groups.id", ondelete="SET NULL"), nullable=True)
+    target_label: Mapped[str] = mapped_column(String(200), default="Parents WhatsApp Group")
+    branch_id: Mapped[Optional[int]] = mapped_column(ForeignKey("branches.id", ondelete="SET NULL"), nullable=True)
+    bal_mandal_id: Mapped[Optional[int]] = mapped_column(ForeignKey("bal_mandals.id", ondelete="SET NULL"), nullable=True)
+    sent_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    sent_by_role: Mapped[str] = mapped_column(String(30), default="super_admin")
+    channel: Mapped[str] = mapped_column(String(40), default="whatsapp_group")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now)
+
+    sender = relationship("User", foreign_keys=[sent_by_id])
+    group = relationship("WhatsAppGroup", foreign_keys=[target_group_id])

@@ -1,0 +1,755 @@
+{% extends "partials/shell.html" %}
+{% block title %}Broadcast Control — Bal Mandal{% endblock %}
+{% block sidenav %}
+  {% if user.role == 'super_admin' %}{% include "super_admin/_nav.html" %}
+  {% elif user.role == 'branch_admin' %}{% include "branch_admin/_nav.html" %}
+  {% else %}{% include "sanchalak/_nav.html" %}{% endif %}
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+  <div>
+    <h5 class="fw-bold mb-1">
+      <i class="bi bi-broadcast-pin text-success me-2"></i>Broadcast Control — Parents WhatsApp Hub
+    </h5>
+    <small class="text-muted">
+      Manage Parents WhatsApp Groups, send pre-filled Sabha/Course/Bus updates, follow up with absentees, and export parent `.vcf` contacts.
+    </small>
+  </div>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="badge bg-light text-dark border px-3 py-2">
+      <i class="bi bi-whatsapp text-success me-1"></i>{{ groups|length }} Saved Group{{ 's' if groups|length != 1 else '' }}
+    </span>
+    <span class="badge bg-light text-dark border px-3 py-2">
+      <i class="bi bi-people-fill text-primary me-1"></i>{{ total_parents }} Parent Contacts
+    </span>
+  </div>
+</div>
+
+{% if request.query_params.get('msg') == 'group_added' %}
+<div class="alert alert-success alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-check-circle-fill text-success fs-5"></i>
+  <div><b>WhatsApp Group Saved:</b> Parents WhatsApp Group is now ready for 1-tap broadcasts.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif request.query_params.get('msg') == 'group_deleted' %}
+<div class="alert alert-secondary alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-trash-fill text-secondary fs-5"></i>
+  <div><b>Removed:</b> WhatsApp Group deleted.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif request.query_params.get('msg') == 'settings_saved' %}
+<div class="alert alert-success alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-shield-check text-success fs-5"></i>
+  <div><b>Settings Saved:</b> Broadcast role permissions updated.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif request.query_params.get('msg') == 'log_deleted' %}
+<div class="alert alert-secondary alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-trash-fill text-secondary fs-5"></i>
+  <div><b>Removed:</b> Broadcast log entry deleted.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif request.query_params.get('error') == 'group_name' %}
+<div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert">
+  <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+  <div><b>Group Name Required:</b> Please enter a valid Parents WhatsApp Group name.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+{% if not can_broadcast %}
+<div class="alert alert-warning d-flex align-items-center gap-2 rounded-3 shadow-sm mb-3" role="alert">
+  <i class="bi bi-lock-fill fs-5 text-warning-emphasis"></i>
+  <div><b>Broadcast Sending Locked:</b> Super Admin has restricted sending broadcasts for your role. You can still view groups and export contacts.</div>
+</div>
+{% endif %}
+
+<div id="broadcastToast" class="alert alert-success d-none py-2 px-3 mb-3 d-flex align-items-center justify-content-between gap-2 rounded-3 shadow-sm" role="alert">
+  <span id="broadcastToastText"></span>
+  <button type="button" class="btn-close" onclick="document.getElementById('broadcastToast').classList.add('d-none')" aria-label="Close"></button>
+</div>
+
+<!-- Tabs -->
+{% set active_tab = request.query_params.get('tab', 'compose') %}
+<ul class="nav nav-pills gap-2 mb-4 flex-wrap" id="broadcastTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-semibold {{ 'active' if active_tab == 'compose' else '' }}" data-bs-toggle="tab" data-bs-target="#tabCompose" type="button" role="tab">
+      <i class="bi bi-send-fill me-1"></i>1. Compose &amp; Send to Group
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-semibold {{ 'active' if active_tab == 'groups' else '' }}" data-bs-toggle="tab" data-bs-target="#tabGroups" type="button" role="tab">
+      <i class="bi bi-whatsapp me-1"></i>2. Parents WhatsApp Groups ({{ groups|length }})
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-semibold {{ 'active' if active_tab == 'absentees' else '' }}" data-bs-toggle="tab" data-bs-target="#tabAbsentees" type="button" role="tab">
+      <i class="bi bi-person-exclamation me-1"></i>3. Absentee Follow-up ({{ absentees|length }}) &amp; .vcf
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link fw-semibold {{ 'active' if active_tab == 'history' else '' }}" data-bs-toggle="tab" data-bs-target="#tabHistory" type="button" role="tab">
+      <i class="bi bi-sliders me-1"></i>4. {% if is_super_admin %}Role Rules &amp; {% endif %}Broadcast Log ({{ logs|length }})
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <!-- TAB 1: COMPOSE & SEND TO GROUP -->
+  <div class="tab-pane fade {{ 'show active' if active_tab == 'compose' else '' }}" id="tabCompose" role="tabpanel">
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="panel h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0"><i class="bi bi-chat-square-text-fill text-success me-2"></i>Prepare WhatsApp Broadcast</h6>
+            {% if templates_only %}
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Template Mode Only</span>
+            {% endif %}
+          </div>
+
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <label class="form-label small fw-bold text-secondary mb-1">1. Message Type / Source</label>
+              <select id="bcTemplateType" class="form-select form-select-sm">
+                <option value="event">Upcoming Event / Sabha</option>
+                <option value="course">New Course / Study Material</option>
+                <option value="bus">Bus Route Timing Update</option>
+                {% if not templates_only %}
+                <option value="custom">Custom Announcement</option>
+                {% endif %}
+              </select>
+            </div>
+            <div class="col-sm-6" id="bcSourceWrap">
+              <label class="form-label small fw-bold text-secondary mb-1">2. Pick Portal Item</label>
+              <select id="bcSourceItem" class="form-select form-select-sm"></select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-bold text-secondary mb-1">3. Target Parent WhatsApp Group</label>
+              <select id="bcTargetGroup" class="form-select form-select-sm">
+                <option value="">General Parents WhatsApp Group</option>
+                {% for g in groups %}
+                <option value="{{ g.id }}">{{ g.name }} ({{ g.bal_mandal.name if g.bal_mandal else (g.branch.name if g.branch else 'All') }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small fw-bold text-secondary mb-1">Language Style</label>
+              <select id="bcLangStyle" class="form-select form-select-sm">
+                <option value="en_gu">English + Gujarati Greeting</option>
+                <option value="gu">Gujarati Greeting Focused</option>
+                <option value="en">English Only</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-bold text-secondary mb-1">4. Message Content</label>
+              <textarea id="bcMessageEditor" rows="7" class="form-control font-monospace" style="font-size:13px;" {% if templates_only %}readonly{% endif %}></textarea>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top">
+            <button type="button" id="bcShareBtn" class="btn btn-success btn-sm fw-bold px-3 shadow-sm" {% if not can_broadcast %}disabled{% endif %}>
+              <i class="bi bi-whatsapp me-1"></i>Open WhatsApp &amp; Share to Group
+            </button>
+            <button type="button" id="bcCopyBtn" class="btn btn-outline-secondary btn-sm fw-semibold">
+              <i class="bi bi-clipboard me-1"></i>Copy Text
+            </button>
+            <a id="bcOpenGroupLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm fw-semibold d-none" data-no-loader>
+              <i class="bi bi-box-arrow-up-right me-1"></i>Open Group Invite
+            </a>
+          </div>
+          <small class="text-muted d-block mt-2" style="font-size:11.5px;">
+            Saves a Broadcast Log record, copies the formatted text, and opens WhatsApp (`api.whatsapp.com/send`) so you select your Parents Group and press Send.
+          </small>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="panel h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="fw-bold mb-0"><i class="bi bi-phone-fill text-primary me-2"></i>Live WhatsApp Preview</h6>
+              <span id="bcPreviewScope" class="badge bg-success-subtle text-success border border-success-subtle">Group</span>
+            </div>
+            <div class="p-3 rounded-4 border bg-light">
+              <div class="d-flex align-items-center gap-2 pb-2 mb-2 border-bottom">
+                <span class="badge bg-success rounded-circle p-2"><i class="bi bi-whatsapp"></i></span>
+                <div class="overflow-hidden">
+                  <div id="bcPreviewGroupName" class="fw-bold text-dark text-truncate" style="font-size:13px;">General Parents WhatsApp Group</div>
+                  <small id="bcPreviewGroupMeta" class="text-muted">{{ total_parents }} parent contacts</small>
+                </div>
+              </div>
+              <div id="bcWhatsappBubble" class="p-3 rounded-3 bg-white border shadow-xs text-dark" style="white-space:pre-wrap; font-size:13px; min-height:140px;"></div>
+              <div class="d-flex justify-content-between align-items-center mt-2 text-muted" style="font-size:11px;">
+                <span>WhatsApp formatted preview</span>
+                <span id="bcCharCount">0 chars</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-3 bg-light border mt-3 small text-secondary">
+            <div class="fw-bold text-dark mb-1"><i class="bi bi-lightbulb text-warning me-1"></i>Quick Tip</div>
+            Need to add parents into a WhatsApp Group first? Open <b>Tab 3</b> and download <b>Export Parents `.vcf`</b> to save all parent numbers cleanly in your phone Contacts.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: PARENTS WHATSAPP GROUPS -->
+  <div class="tab-pane fade {{ 'show active' if active_tab == 'groups' else '' }}" id="tabGroups" role="tabpanel">
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="panel">
+          <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle-fill text-success me-2"></i>Add Parents WhatsApp Group</h6>
+          <form method="post" action="{{ role_base }}/broadcast/groups/add">
+            <div class="mb-2">
+              <label class="form-label small fw-bold text-secondary mb-1">Group Name <span class="text-danger">*</span></label>
+              <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g. Rajkot Gurukul — Parents" required>
+            </div>
+            {% if user.role == 'super_admin' %}
+            <div class="mb-2">
+              <label class="form-label small fw-bold text-secondary mb-1">Branch (Optional — blank = Statewide)</label>
+              <select name="branch_id" class="form-select form-select-sm">
+                <option value="">All Branches (Statewide)</option>
+                {% for b in branches %}
+                <option value="{{ b.id }}">{{ b.name }} ({{ b.city }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endif %}
+            {% if user.role in ['super_admin', 'branch_admin'] %}
+            <div class="mb-2">
+              <label class="form-label small fw-bold text-secondary mb-1">Bal Mandal (Optional)</label>
+              <select name="mandal_id" class="form-select form-select-sm">
+                <option value="">All Bal Mandals in Scope</option>
+                {% for m in mandals %}
+                <option value="{{ m.id }}">{{ m.name }}{% if user.role == 'super_admin' and m.branch %} ({{ m.branch.name }}){% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endif %}
+            <div class="mb-2">
+              <label class="form-label small fw-bold text-secondary mb-1">Audience Label</label>
+              <select name="audience" class="form-select form-select-sm">
+                <option value="All Parents">All Parents</option>
+                <option value="Bus Parents">Bus Parents</option>
+                <option value="Senior Standard Parents">Senior Standard Parents</option>
+                <option value="Junior Standard Parents">Junior Standard Parents</option>
+                <option value="Sanchalaks &amp; Coordinators">Sanchalaks &amp; Coordinators</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold text-secondary mb-1">WhatsApp Group Invite Link</label>
+              <input type="text" name="invite_link" class="form-control form-control-sm" placeholder="https://chat.whatsapp.com/...">
+            </div>
+            <button type="submit" class="btn btn-success btn-sm w-100 fw-bold shadow-sm">
+              <i class="bi bi-whatsapp me-1"></i>Save WhatsApp Group
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-8">
+        <div class="panel p-0 overflow-hidden">
+          <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0"><i class="bi bi-whatsapp text-success me-2"></i>Saved Parents WhatsApp Groups ({{ groups|length }})</h6>
+          </div>
+          <div class="table-responsive">
+            <table class="table mock table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Group Name</th>
+                  <th>Scope</th>
+                  <th>Audience</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for g in groups %}
+                <tr>
+                  <td>
+                    <div class="fw-bold text-dark">{{ g.name }}</div>
+                    {% if g.invite_link %}
+                    <small class="text-primary text-truncate d-block" style="max-width:260px;">{{ g.invite_link }}</small>
+                    {% endif %}
+                  </td>
+                  <td class="small">
+                    <span class="badge bg-light text-dark border">
+                      {{ g.bal_mandal.name if g.bal_mandal else (g.branch.name if g.branch else 'Statewide') }}
+                    </span>
+                  </td>
+                  <td class="small text-muted">{{ g.audience }}</td>
+                  <td class="text-end">
+                    <div class="d-flex justify-content-end gap-1 flex-wrap">
+                      {% if g.invite_link %}
+                      <a href="{{ g.invite_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-xs fw-semibold" data-no-loader title="Open Group">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                      </a>
+                      <button type="button" class="btn btn-outline-secondary btn-xs fw-semibold bc-copy-invite" data-link="{{ g.invite_link }}" title="Copy Invite Link">
+                        <i class="bi bi-clipboard"></i>
+                      </button>
+                      {% endif %}
+                      <button type="button" class="btn btn-primary btn-xs fw-semibold bc-use-group" data-group-id="{{ g.id }}">
+                        Broadcast
+                      </button>
+                      {% if user.role == 'super_admin' or (user.role == 'branch_admin' and g.branch_id == user.branch_id) or (user.role == 'sanchalak' and (g.bal_mandal_id == user.bal_mandal_id or g.created_by_id == user.id)) %}
+                      <form method="post" action="{{ role_base }}/broadcast/groups/{{ g.id }}/delete" class="d-inline m-0" onsubmit="return confirm('Delete WhatsApp Group?');">
+                        <button type="submit" class="btn btn-outline-danger btn-xs" title="Delete"><i class="bi bi-trash"></i></button>
+                      </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="4" class="text-center text-muted py-5">
+                    <i class="bi bi-whatsapp fs-1 text-success opacity-50 d-block mb-2"></i>
+                    No WhatsApp Groups saved yet. Add your Branch or Bal Mandal Parents Group on the left.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: ABSENTEE PARENT FOLLOW-UP & .VCF EXPORT -->
+  <div class="tab-pane fade {{ 'show active' if active_tab == 'absentees' else '' }}" id="tabAbsentees" role="tabpanel">
+    <div class="panel mb-4">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-5">
+          <h6 class="fw-bold mb-1"><i class="bi bi-person-lines-fill text-primary me-2"></i>Export Parents Contacts (`.vcf`) for WhatsApp</h6>
+          <small class="text-muted">Import parent phone numbers straight into your phone Contacts to quickly add them to a WhatsApp Group or Broadcast List.</small>
+        </div>
+        <div class="col-sm-4 col-md-3">
+          <label class="form-label small fw-bold text-secondary mb-1">Contact Filter</label>
+          <select id="vcfFilterSelect" class="form-select form-select-sm">
+            <option value="all">All Enrolled Parents ({{ total_children }})</option>
+            <option value="absent">Absent This Week ({{ absentees|length }})</option>
+            <option value="bus">Bus Students Only</option>
+          </select>
+        </div>
+        {% if mandals|length > 1 %}
+        <div class="col-sm-4 col-md-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Bal Mandal</label>
+          <select id="vcfMandalSelect" class="form-select form-select-sm">
+            <option value="">All Mandals</option>
+            {% for m in mandals %}
+            <option value="{{ m.id }}">{{ m.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="col-sm-4 col-md-2">
+          <button type="button" id="downloadVcfBtn" class="btn btn-primary btn-sm w-100 fw-bold shadow-sm">
+            <i class="bi bi-download me-1"></i>Download .vcf
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel p-0 overflow-hidden">
+      <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h6 class="fw-bold mb-0">
+          <i class="bi bi-person-exclamation text-warning me-2"></i>Absentee Parent Follow-up — Week {{ week.week_number }} ({{ absentees|length }})
+        </h6>
+        <small class="text-muted">1-Tap WhatsApp opens a personalized reminder for each parent</small>
+      </div>
+      <div class="table-responsive">
+        <table class="table mock table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Student</th>
+              <th>Bal Mandal / Branch</th>
+              <th>Guardian &amp; Mobile</th>
+              <th>Status</th>
+              <th class="text-end">1-Tap WhatsApp</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in absentees %}
+            <tr>
+              <td>
+                <div class="fw-bold text-dark">{{ a.child.name }}</div>
+                <small class="text-muted font-monospace">{{ a.child.child_code }}</small>
+              </td>
+              <td class="small">
+                <div class="fw-semibold text-dark">{{ a.mandal_name }}</div>
+                <small class="text-muted">{{ a.branch_name }}</small>
+              </td>
+              <td class="small">
+                <div>{{ a.guardian }}</div>
+                <small class="text-muted font-monospace">{{ a.mobile }}</small>
+              </td>
+              <td>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Absent Week {{ week.week_number }}</span>
+              </td>
+              <td class="text-end">
+                {% if a.wa_link and can_broadcast %}
+                <a href="{{ a.wa_link }}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="btn btn-success btn-xs fw-bold bc-parent-ping"
+                   data-child="{{ a.child.name }}"
+                   data-guardian="{{ a.guardian }}"
+                   data-msg="{{ a.wa_msg }}"
+                   data-no-loader>
+                  <i class="bi bi-whatsapp me-1"></i>WhatsApp Parent
+                </a>
+                {% elif not a.wa_link %}
+                <span class="text-muted small">No Mobile</span>
+                {% else %}
+                <span class="text-muted small">Locked</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-5">
+                <i class="bi bi-check-circle fs-1 text-success opacity-50 d-block mb-2"></i>
+                All enrolled students in your scope are marked Present for Week {{ week.week_number }}!
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: ROLE RULES & BROADCAST LOG -->
+  <div class="tab-pane fade {{ 'show active' if active_tab == 'history' else '' }}" id="tabHistory" role="tabpanel">
+    <div class="row g-4">
+      {% if is_super_admin %}
+      <div class="col-lg-5">
+        <div class="panel">
+          <h6 class="fw-bold mb-2"><i class="bi bi-shield-lock-fill text-danger me-2"></i>Super Admin Broadcast Permissions</h6>
+          <p class="small text-muted mb-3">Control which roles can send WhatsApp broadcasts and configure optional Cloud API details.</p>
+          <form method="post" action="/super-admin/broadcast/settings">
+            <div class="form-check form-switch mb-2 p-2 ps-5 rounded-3 bg-light border">
+              <input class="form-check-input" type="checkbox" id="allowBranchSwitch" name="allow_branch_admin" value="1" {% if settings.broadcast_allow_branch_admin == '1' %}checked{% endif %}>
+              <label class="form-check-label small fw-bold text-dark" for="allowBranchSwitch">Allow Branch Admins to Broadcast</label>
+              <div class="text-muted" style="font-size:11px;">Scoped strictly to their own Branch groups &amp; parents</div>
+            </div>
+            <div class="form-check form-switch mb-2 p-2 ps-5 rounded-3 bg-light border">
+              <input class="form-check-input" type="checkbox" id="allowSanchalakSwitch" name="allow_sanchalak" value="1" {% if settings.broadcast_allow_sanchalak == '1' %}checked{% endif %}>
+              <label class="form-check-label small fw-bold text-dark" for="allowSanchalakSwitch">Allow Sanchalaks to Broadcast</label>
+              <div class="text-muted" style="font-size:11px;">Scoped strictly to their own Bal Mandal parents</div>
+            </div>
+            <div class="form-check form-switch mb-3 p-2 ps-5 rounded-3 bg-light border">
+              <input class="form-check-input" type="checkbox" id="tplOnlySwitch" name="templates_only_sanchalak" value="1" {% if settings.broadcast_templates_only_sanchalak == '1' %}checked{% endif %}>
+              <label class="form-check-label small fw-bold text-dark" for="tplOnlySwitch">Approved Templates Only for Sanchalaks</label>
+              <div class="text-muted" style="font-size:11px;">Locks freeform custom text editing for Sanchalak accounts</div>
+            </div>
+
+            <div class="border-top pt-3 mb-3">
+              <div class="small fw-bold text-secondary mb-2"><i class="bi bi-cloud-check text-primary me-1"></i>Optional WhatsApp Business Cloud API Slot</div>
+              <div class="mb-2">
+                <label class="form-label small text-muted mb-1">Meta Phone Number ID</label>
+                <input type="text" name="whatsapp_cloud_phone_id" class="form-control form-control-sm" value="{{ settings.whatsapp_cloud_phone_id }}" placeholder="Optional (leave blank for free WhatsApp share)">
+              </div>
+              <div>
+                <label class="form-label small text-muted mb-1">Default Template Name</label>
+                <input type="text" name="whatsapp_cloud_template" class="form-control form-control-sm" value="{{ settings.whatsapp_cloud_template }}">
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold shadow-sm">
+              <i class="bi bi-save me-1"></i>Save Broadcast Permissions
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="{{ 'col-lg-7' if is_super_admin else 'col-12' }}">
+        <div class="panel p-0 overflow-hidden">
+          <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Recent Broadcast Log ({{ logs|length }})</h6>
+          </div>
+          <div class="table-responsive">
+            <table class="table mock table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Broadcast</th>
+                  <th>Target</th>
+                  <th>Sent By</th>
+                  <th>When</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for l in logs %}
+                <tr>
+                  <td>
+                    <div class="fw-bold text-dark">{{ l.title }}</div>
+                    <small class="text-muted text-truncate d-block" style="max-width:240px;">{{ l.message }}</small>
+                  </td>
+                  <td class="small">
+                    <span class="badge bg-light text-dark border">{{ l.target_label }}</span>
+                    <div><small class="text-muted">{{ l.template_type|upper }}</small></div>
+                  </td>
+                  <td class="small">{{ l.sender.full_name if l.sender else l.sent_by_role }}</td>
+                  <td class="small text-muted">{{ l.created_at.strftime('%d %b, %I:%M %p') if l.created_at else '—' }}</td>
+                  <td class="text-end">
+                    <div class="d-flex justify-content-end gap-1">
+                      <button type="button" class="btn btn-outline-primary btn-xs fw-semibold bc-resend-btn" data-msg="{{ l.message }}">
+                        Resend
+                      </button>
+                      {% if user.role == 'super_admin' or l.sent_by_id == user.id %}
+                      <form method="post" action="{{ role_base }}/broadcast/logs/{{ l.id }}/delete" class="d-inline m-0" onsubmit="return confirm('Delete this broadcast log?');">
+                        <button type="submit" class="btn btn-outline-danger btn-xs" title="Delete"><i class="bi bi-trash"></i></button>
+                      </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="5" class="text-center text-muted py-5">
+                    <i class="bi bi-broadcast fs-1 text-secondary opacity-50 d-block mb-2"></i>
+                    No broadcasts logged yet.
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="broadcastBootstrapData">{{ bootstrap_data|tojson }}</script>
+<script type="application/json" id="broadcastConfigData">{{ {"role_base": role_base}|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const data = JSON.parse(document.getElementById('broadcastBootstrapData').textContent || '{}');
+  const cfg = JSON.parse(document.getElementById('broadcastConfigData').textContent || '{}');
+
+  const tplEl = document.getElementById('bcTemplateType');
+  const srcEl = document.getElementById('bcSourceItem');
+  const srcWrap = document.getElementById('bcSourceWrap');
+  const grpEl = document.getElementById('bcTargetGroup');
+  const langEl = document.getElementById('bcLangStyle');
+  const editorEl = document.getElementById('bcMessageEditor');
+  const bubbleEl = document.getElementById('bcWhatsappBubble');
+  const charCountEl = document.getElementById('bcCharCount');
+  const openGrpLinkEl = document.getElementById('bcOpenGroupLink');
+  const previewGrpNameEl = document.getElementById('bcPreviewGroupName');
+  const previewGrpMetaEl = document.getElementById('bcPreviewGroupMeta');
+  const previewScopeEl = document.getElementById('bcPreviewScope');
+
+  function showToast(text) {
+    const box = document.getElementById('broadcastToast');
+    const txt = document.getElementById('broadcastToastText');
+    if (!box || !txt) return;
+    txt.textContent = text;
+    box.classList.remove('d-none');
+  }
+
+  function syncPreview() {
+    const txt = editorEl.value || '';
+    bubbleEl.textContent = txt;
+    charCountEl.textContent = txt.length + ' chars';
+  }
+
+  function syncGroupPreview() {
+    const gid = parseInt(grpEl.value || '0', 10);
+    const grp = (data.groups || []).find(g => g.id === gid);
+    if (grp) {
+      previewGrpNameEl.textContent = grp.name;
+      previewGrpMetaEl.textContent = `${grp.mandal} · ${grp.audience}`;
+      previewScopeEl.textContent = grp.branch;
+      if (grp.invite_link) {
+        openGrpLinkEl.href = grp.invite_link;
+        openGrpLinkEl.classList.remove('d-none');
+      } else {
+        openGrpLinkEl.classList.add('d-none');
+      }
+    } else {
+      previewGrpNameEl.textContent = 'General Parents WhatsApp Group';
+      previewGrpMetaEl.textContent = 'Pick any WhatsApp group after WhatsApp opens';
+      previewScopeEl.textContent = 'Group';
+      openGrpLinkEl.classList.add('d-none');
+    }
+  }
+
+  function populateSourceOptions() {
+    const t = tplEl.value;
+    srcEl.innerHTML = '';
+    if (t === 'custom') {
+      srcWrap.classList.add('opacity-50');
+      srcEl.innerHTML = '<option value="">Freeform Notice</option>';
+    } else {
+      srcWrap.classList.remove('opacity-50');
+      const items = t === 'event' ? (data.events || []) : (t === 'course' ? (data.courses || []) : (data.bus_routes || []));
+      if (!items.length) {
+        srcEl.innerHTML = '<option value="">No items available yet</option>';
+      } else {
+        items.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = String(item.id);
+          opt.textContent = item.title;
+          srcEl.appendChild(opt);
+        });
+      }
+    }
+    buildMessage();
+  }
+
+  function buildMessage() {
+    const t = tplEl.value;
+    const id = parseInt(srcEl.value || '0', 10);
+    const lang = langEl.value;
+    const greeting = lang === 'gu'
+      ? '*જય સ્વામિનારાયણ વાલીશ્રી* 🙏'
+      : (lang === 'en' ? '*Jai Swaminarayan Dear Parents* 🙏' : '*Jai Swaminarayan Dear Parents* 🙏 (જય સ્વામિનારાયણ)');
+
+    let msg = '';
+    if (t === 'event') {
+      const ev = (data.events || []).find(e => e.id === id) || (data.events || [])[0];
+      if (ev) {
+        msg = `${greeting}\n\n📅 *${ev.title}*\n`
+          + (ev.date ? `📆 Date: ${ev.date}\n` : '')
+          + (ev.time ? `⏰ Time: ${ev.time}\n` : '')
+          + (ev.venue ? `📍 Venue: ${ev.venue}\n` : '')
+          + (ev.notes ? `\n📝 ${ev.notes}\n` : '')
+          + `\n— *Bal Mandal Team*`;
+      } else {
+        msg = `${greeting}\n\n📅 *Upcoming Bal Sabha*\nPlease send your child on time.\n— *Bal Mandal Team*`;
+      }
+    } else if (t === 'course') {
+      const c = (data.courses || []).find(x => x.id === id) || (data.courses || [])[0];
+      if (c) {
+        msg = `${greeting}\n\n📚 *New Course Material Added!*\nTopic: *${c.title}*\nCategory: ${c.category}\nTarget: ${c.grade}\n`
+          + (c.notes ? `\n${c.notes}\n` : '')
+          + `\n🔗 Read on Portal: ${c.url}\n\n— *Bal Mandal Course Portal*`;
+      } else {
+        msg = `${greeting}\n\n📚 *New Study Material*\nNew syllabus notes have been published on the portal.\n— *Bal Mandal Course Portal*`;
+      }
+    } else if (t === 'bus') {
+      const b = (data.bus_routes || []).find(x => x.id === id) || (data.bus_routes || [])[0];
+      if (b) {
+        msg = `${greeting}\n\n🚌 *Bus Route Update: ${b.title}*\nPlease ensure your child is ready 5 minutes before pickup time.\n\n— *Bal Mandal Transport Team*`;
+      } else {
+        msg = `${greeting}\n\n🚌 *Bus Timing Notice*\nPlease keep your child ready on time for pickup.\n— *Bal Mandal Transport Team*`;
+      }
+    } else {
+      msg = `${greeting}\n\n📢 *Important Bal Mandal Notice*\nWrite your announcement for parents here...\n\n— *Bal Mandal Team*`;
+    }
+    editorEl.value = msg;
+    syncPreview();
+  }
+
+  async function logAndOpenWhatsApp() {
+    const msg = (editorEl.value || '').trim();
+    if (!msg) return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(msg).catch(() => {});
+    }
+    const gid = parseInt(grpEl.value || '0', 10);
+    const titleOpt = srcEl.selectedOptions[0] ? srcEl.selectedOptions[0].textContent : 'WhatsApp Broadcast';
+    const targetLabel = grpEl.selectedOptions[0] ? grpEl.selectedOptions[0].textContent : 'Parents WhatsApp Group';
+
+    try {
+      const res = await fetch(`${cfg.role_base}/broadcast/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: titleOpt,
+          template_type: tplEl.value,
+          message: msg,
+          target_group_id: gid || null,
+          target_label: targetLabel,
+          channel: 'whatsapp_group'
+        })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        showToast(json.error || 'Could not log broadcast.');
+        return;
+      }
+      showToast('Broadcast logged & message copied! Opening WhatsApp to select your Parents Group.');
+      window.open(json.wa_url, '_blank', 'noopener');
+    } catch (e) {
+      const fallbackUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(msg);
+      window.open(fallbackUrl, '_blank', 'noopener');
+    }
+  }
+
+  tplEl.addEventListener('change', populateSourceOptions);
+  srcEl.addEventListener('change', buildMessage);
+  langEl.addEventListener('change', buildMessage);
+  grpEl.addEventListener('change', syncGroupPreview);
+  editorEl.addEventListener('input', syncPreview);
+
+  document.getElementById('bcShareBtn').addEventListener('click', logAndOpenWhatsApp);
+  document.getElementById('bcCopyBtn').addEventListener('click', () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(editorEl.value || '').catch(() => {});
+    showToast('Formatted WhatsApp message copied to clipboard!');
+  });
+
+  document.getElementById('downloadVcfBtn').addEventListener('click', () => {
+    const filterVal = document.getElementById('vcfFilterSelect').value || 'all';
+    const mandalSel = document.getElementById('vcfMandalSelect');
+    const mandalParam = mandalSel && mandalSel.value ? `&mandal_id=${encodeURIComponent(mandalSel.value)}` : '';
+    window.location.href = `${cfg.role_base}/broadcast/contacts.vcf?filter=${encodeURIComponent(filterVal)}${mandalParam}`;
+  });
+
+  document.addEventListener('click', (e) => {
+    const copyInv = e.target.closest('.bc-copy-invite');
+    if (copyInv) {
+      const link = copyInv.dataset.link || '';
+      if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
+      showToast('Copied invite link: ' + link);
+      return;
+    }
+    const useGrp = e.target.closest('.bc-use-group');
+    if (useGrp) {
+      grpEl.value = useGrp.dataset.groupId || '';
+      syncGroupPreview();
+      const composeBtn = document.querySelector('#broadcastTabs button[data-bs-target="#tabCompose"]');
+      if (composeBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(composeBtn).show();
+      showToast('Selected group in Broadcast Composer.');
+      return;
+    }
+    const resendBtn = e.target.closest('.bc-resend-btn');
+    if (resendBtn) {
+      if (!editorEl.hasAttribute('readonly')) {
+        editorEl.value = resendBtn.dataset.msg || '';
+        syncPreview();
+      }
+      const composeBtn = document.querySelector('#broadcastTabs button[data-bs-target="#tabCompose"]');
+      if (composeBtn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(composeBtn).show();
+      showToast('Loaded message into Broadcast Composer.');
+      return;
+    }
+    const pingBtn = e.target.closest('.bc-parent-ping');
+    if (pingBtn) {
+      fetch(`${cfg.role_base}/broadcast/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `Absentee Follow-up: ${pingBtn.dataset.child || ''}`,
+          template_type: 'absentee',
+          message: pingBtn.dataset.msg || '',
+          target_label: `${pingBtn.dataset.guardian || 'Parent'} (${pingBtn.dataset.child || ''})`,
+          channel: 'whatsapp_parent'
+        })
+      }).catch(() => {});
+    }
+  });
+
+  populateSourceOptions();
+  syncGroupPreview();
+})();
+</script>
+{% endblock %}

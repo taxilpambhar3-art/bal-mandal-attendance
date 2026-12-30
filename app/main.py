@@ -15,9 +15,9 @@ from datetime import date
 from .auth import ROLE_HOME, ROLE_LABEL, ROLE_THEME, heal_password_hashes
 from .database import Base, SessionLocal, engine, DATA_DIR
 from .deps import AuthRedirect
-from .models import AppSetting, Attendance, BalMandal, Branch, Child, CourseFile, CourseMaterial, Event, StoredPhoto, User
+from .models import AppSetting, Attendance, BalMandal, Branch, BroadcastLog, Child, CourseFile, CourseMaterial, Event, StoredPhoto, User, WhatsAppGroup
 from .report_utils import user_can_view_event_report
-from .routers import auth, branch_admin, courses, dossier, notifications, sanchalak, spotlight, super_admin
+from .routers import auth, branch_admin, broadcast, courses, dossier, notifications, sanchalak, spotlight, super_admin
 from .seed import seed_if_empty
 from .settings_utils import APP_UPDATE_HIGHLIGHTS, LATEST_ANDROID_VERSION, LATEST_ANDROID_VERSION_CODE, LATEST_APK_URL
 from .weeks import current_week_info, format_dt, gujarati_month, ist_today, week_number_for
@@ -108,12 +108,14 @@ branch_admin.templates = templates
 sanchalak.templates = templates
 dossier.templates = templates
 courses.templates = templates
+broadcast.templates = templates
 
 app.include_router(auth.router)
 app.include_router(super_admin.router)
 app.include_router(branch_admin.router)
 app.include_router(sanchalak.router)
 app.include_router(courses.router)
+app.include_router(broadcast.router)
 app.include_router(spotlight.router)
 app.include_router(dossier.router)
 app.include_router(notifications.router)
@@ -253,6 +255,35 @@ def on_startup():
                         is_active BOOLEAN DEFAULT 1
                     )
                     """)
+                    conn.exec_driver_sql("""
+                    CREATE TABLE IF NOT EXISTS whatsapp_groups (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name VARCHAR(160) NOT NULL,
+                        branch_id INTEGER DEFAULT NULL,
+                        bal_mandal_id INTEGER DEFAULT NULL,
+                        audience VARCHAR(80) DEFAULT 'All Parents',
+                        invite_link VARCHAR(500) DEFAULT '',
+                        is_active BOOLEAN DEFAULT 1,
+                        created_by_id INTEGER DEFAULT NULL,
+                        created_at DATETIME
+                    )
+                    """)
+                    conn.exec_driver_sql("""
+                    CREATE TABLE IF NOT EXISTS broadcast_logs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        title VARCHAR(200) NOT NULL,
+                        template_type VARCHAR(40) DEFAULT 'custom',
+                        message TEXT DEFAULT '',
+                        target_group_id INTEGER DEFAULT NULL,
+                        target_label VARCHAR(200) DEFAULT 'Parents WhatsApp Group',
+                        branch_id INTEGER DEFAULT NULL,
+                        bal_mandal_id INTEGER DEFAULT NULL,
+                        sent_by_id INTEGER DEFAULT NULL,
+                        sent_by_role VARCHAR(30) DEFAULT 'super_admin',
+                        channel VARCHAR(40) DEFAULT 'whatsapp_group',
+                        created_at DATETIME
+                    )
+                    """)
                 except Exception as e:
                     print("Notifications sqlite migration warning:", e)
 
@@ -333,6 +364,31 @@ def on_startup():
                     created_by_id INTEGER DEFAULT NULL,
                     created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
                     is_active BOOLEAN DEFAULT TRUE
+                )""",
+                """CREATE TABLE IF NOT EXISTS whatsapp_groups (
+                    id SERIAL PRIMARY KEY,
+                    name VARCHAR(160) NOT NULL,
+                    branch_id INTEGER DEFAULT NULL,
+                    bal_mandal_id INTEGER DEFAULT NULL,
+                    audience VARCHAR(80) DEFAULT 'All Parents',
+                    invite_link VARCHAR(500) DEFAULT '',
+                    is_active BOOLEAN DEFAULT TRUE,
+                    created_by_id INTEGER DEFAULT NULL,
+                    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                )""",
+                """CREATE TABLE IF NOT EXISTS broadcast_logs (
+                    id SERIAL PRIMARY KEY,
+                    title VARCHAR(200) NOT NULL,
+                    template_type VARCHAR(40) DEFAULT 'custom',
+                    message TEXT DEFAULT '',
+                    target_group_id INTEGER DEFAULT NULL,
+                    target_label VARCHAR(200) DEFAULT 'Parents WhatsApp Group',
+                    branch_id INTEGER DEFAULT NULL,
+                    bal_mandal_id INTEGER DEFAULT NULL,
+                    sent_by_id INTEGER DEFAULT NULL,
+                    sent_by_role VARCHAR(30) DEFAULT 'super_admin',
+                    channel VARCHAR(40) DEFAULT 'whatsapp_group',
+                    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
                 )""",
             ]
             for stmt in pg_stmts:
