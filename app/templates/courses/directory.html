@@ -59,13 +59,19 @@
 {% elif request.query_params.get('error') == 'file_too_large' %}
 <div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert" style="font-size:13.5px;">
   <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
-  <div><b>Upload Failed:</b> File exceeds the 20 MB maximum size limit.</div>
+  <div><b>Upload Failed:</b> File exceeds the 50 MB maximum size limit.</div>
   <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 {% elif request.query_params.get('error') == 'title_required' %}
 <div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert" style="font-size:13.5px;">
   <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
   <div><b>Validation Error:</b> Course Material Title is required.</div>
+  <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% elif request.query_params.get('error') in ['upload_failed', 'save_failed', 'not_found'] %}
+<div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded-3 shadow-sm" role="alert" style="font-size:13.5px;">
+  <i class="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+  <div><b>Publish Failed:</b> Could not save this course material. Please verify the file or link and try again.</div>
   <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 {% endif %}
@@ -328,7 +334,7 @@
             </div>
             <div class="col-12">
               <label class="form-label fw-bold small text-secondary">External Link / Video URL (Optional)</label>
-              <input type="url" name="external_url" class="form-control" placeholder="https://...">
+              <input type="text" name="external_url" class="form-control" placeholder="https://... or drive.google.com/...">
             </div>
             <div class="col-12">
               <label class="form-label fw-bold small text-secondary">Reading Notes / Description</label>
@@ -338,7 +344,7 @@
         </div>
         <div class="modal-footer bg-light py-2">
           <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
+          <button type="submit" class="btn btn-primary btn-sm fw-bold px-3" data-loader-label="Publishing Material">
             <i class="bi bi-cloud-upload-fill me-1"></i>Publish Material
           </button>
         </div>
@@ -386,7 +392,7 @@
             </div>
             <div class="col-12">
               <label class="form-label fw-bold small text-secondary">External Link (Optional)</label>
-              <input type="url" name="external_url" id="editCourseUrl" class="form-control">
+              <input type="text" name="external_url" id="editCourseUrl" class="form-control" placeholder="https://... or drive.google.com/...">
             </div>
             <div class="col-12">
               <label class="form-label fw-bold small text-secondary">Reading Notes / Description</label>

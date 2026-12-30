@@ -122,6 +122,10 @@ def _auto_compress_bytes(raw: bytes, orig_name: str, ctype: str) -> tuple[bytes,
 def _save_course_upload(db: Session, upload: UploadFile) -> tuple[str, str, int, int, bool, str] | None:
     if not upload or not upload.filename:
         return None
+    try:
+        upload.file.seek(0)
+    except Exception:
+        pass
     raw = upload.file.read(MAX_UPLOAD_BYTES + 1)
     if not raw:
         return None
@@ -130,8 +134,11 @@ def _save_course_upload(db: Session, upload: UploadFile) -> tuple[str, str, int,
 
     orig_name = Path(upload.filename).name
     ext = Path(orig_name).suffix.lower()[:12]
+    if len(orig_name) > 255:
+        stem = Path(orig_name).stem[: max(1, 255 - len(ext))]
+        orig_name = f"{stem}{ext}"
     safe_name = f"course_{uuid.uuid4().hex[:14]}{ext}"
-    ctype = upload.content_type or mimetypes.guess_type(orig_name)[0] or "application/octet-stream"
+    ctype = (upload.content_type or mimetypes.guess_type(orig_name)[0] or "application/octet-stream")[:120]
 
     original_size = len(raw)
     stored_bytes, is_compressed = _auto_compress_bytes(raw, orig_name, ctype)
@@ -287,7 +294,7 @@ def super_admin_course_add(
     request: Request,
     user: User = Depends(role_required("super_admin")),
     db: Session = Depends(get_db),
-    title: str = Form(...),
+    title: str = Form(""),
     category: str = Form("General"),
     target_grade: str = Form("All Grades"),
     material_type: str = Form(""),
@@ -295,20 +302,23 @@ def super_admin_course_add(
     external_url: str = Form(""),
     material_file: UploadFile | None = File(None),
 ):
-    clean_title = (title or "").strip()
+    clean_title = (title or "").strip()[:200]
+    if not clean_title and material_file and material_file.filename:
+        clean_title = Path(material_file.filename).stem.strip()[:200]
     if not clean_title:
         return RedirectResponse("/super-admin/courses?error=title_required", status_code=303)
 
     clean_url = (external_url or "").strip()
     if clean_url and not (clean_url.startswith("http://") or clean_url.startswith("https://")):
         clean_url = "https://" + clean_url
+    clean_url = clean_url[:500]
 
     file_name = None
     orig_name = None
     original_size = None
     file_size = None
     is_compressed = False
-    final_type = (material_type or "document").strip()
+    final_type = (material_type or "document").strip()[:30]
 
     if material_file and material_file.filename:
         try:
@@ -317,17 +327,24 @@ def super_admin_course_add(
                 file_name, orig_name, original_size, file_size, is_compressed, ctype = saved
                 final_type = _infer_material_type(orig_name, ctype, final_type)
         except ValueError:
+            db.rollback()
             return RedirectResponse("/super-admin/courses?error=file_too_large", status_code=303)
-    elif clean_url and final_type == "document":
+        except Exception as exc:
+            print("Course upload error:", exc)
+            db.rollback()
+            return RedirectResponse("/super-admin/courses?error=upload_failed", status_code=303)
+    elif clean_url and final_type in {"", "document"}:
         final_type = "link"
-    elif not clean_url and (description or "").strip() and final_type == "document":
+    elif not clean_url and (description or "").strip() and final_type in {"", "document"}:
         final_type = "notes"
+    elif not final_type:
+        final_type = "document"
 
     item = CourseMaterial(
         title=clean_title,
-        category=(category or "General").strip(),
-        target_grade=(target_grade or "All Grades").strip(),
-        material_type=final_type,
+        category=(category or "General").strip()[:80],
+        target_grade=(target_grade or "All Grades").strip()[:60],
+        material_type=final_type[:30],
         description=(description or "").strip(),
         file_name=file_name,
         original_filename=orig_name,
@@ -337,8 +354,13 @@ def super_admin_course_add(
         external_url=clean_url,
         created_by_id=user.id,
     )
-    db.add(item)
-    db.commit()
+    try:
+        db.add(item)
+        db.commit()
+    except Exception as exc:
+        print("Course publish DB error:", exc)
+        db.rollback()
+        return RedirectResponse("/super-admin/courses?error=save_failed", status_code=303)
     return RedirectResponse("/super-admin/courses?added=1", status_code=303)
 
 
@@ -348,7 +370,7 @@ def super_admin_course_edit(
     request: Request,
     user: User = Depends(role_required("super_admin")),
     db: Session = Depends(get_db),
-    title: str = Form(...),
+    title: str = Form(""),
     category: str = Form("General"),
     target_grade: str = Form("All Grades"),
     material_type: str = Form(""),
@@ -360,19 +382,19 @@ def super_admin_course_edit(
     if not item:
         return RedirectResponse("/super-admin/courses?error=not_found", status_code=303)
 
-    clean_title = (title or "").strip()
+    clean_title = (title or "").strip()[:200]
     if clean_title:
         item.title = clean_title
-    item.category = (category or item.category or "General").strip()
-    item.target_grade = (target_grade or item.target_grade or "All Grades").strip()
+    item.category = (category or item.category or "General").strip()[:80]
+    item.target_grade = (target_grade or item.target_grade or "All Grades").strip()[:60]
     item.description = (description or "").strip()
 
     clean_url = (external_url or "").strip()
     if clean_url and not (clean_url.startswith("http://") or clean_url.startswith("https://")):
         clean_url = "https://" + clean_url
-    item.external_url = clean_url
+    item.external_url = clean_url[:500]
 
-    final_type = (material_type or item.material_type or "document").strip()
+    final_type = (material_type or item.material_type or "document").strip()[:30]
     if material_file and material_file.filename:
         try:
             old_file = item.file_name
@@ -382,15 +404,25 @@ def super_admin_course_edit(
                 final_type = _infer_material_type(item.original_filename, ctype, "document")
                 _delete_course_file(db, old_file)
         except ValueError:
+            db.rollback()
             return RedirectResponse("/super-admin/courses?error=file_too_large", status_code=303)
+        except Exception as exc:
+            print("Course edit upload error:", exc)
+            db.rollback()
+            return RedirectResponse("/super-admin/courses?error=upload_failed", status_code=303)
     elif not item.file_name:
         if clean_url:
             final_type = "link"
         elif item.description:
             final_type = "notes"
-    item.material_type = final_type
+    item.material_type = final_type[:30]
 
-    db.commit()
+    try:
+        db.commit()
+    except Exception as exc:
+        print("Course edit DB error:", exc)
+        db.rollback()
+        return RedirectResponse("/super-admin/courses?error=save_failed", status_code=303)
     return RedirectResponse("/super-admin/courses?updated=1", status_code=303)
 
 
