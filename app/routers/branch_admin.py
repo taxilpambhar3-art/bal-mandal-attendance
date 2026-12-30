@@ -1586,9 +1586,21 @@ def bus_routes_list(
             .all()
         )
         route_counts = {r_name: cnt for r_name, cnt in children_on_bus if r_name}
+    branch_name = user.branch.name if user.branch else "your branch"
     return templates.TemplateResponse(
-        "branch_admin/bus_routes.html",
-        _ctx(request, user, active="bus_routes", routes=routes, route_counts=route_counts, msg=msg),
+        "bus_routes/index.html",
+        _ctx(
+            request,
+            user,
+            active="bus_routes",
+            routes=routes,
+            route_counts=route_counts,
+            msg=msg,
+            role_base="/branch-admin",
+            enroll_url="/branch-admin/children/add",
+            scope_title=user.branch.name if user.branch else "Branch Admin",
+            scope_name=branch_name,
+        ),
     )
 
 

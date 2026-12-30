@@ -693,8 +693,14 @@ def children_list(
     )
 
 
+def _sanchalak_branch_id(user: User) -> int | None:
+    if user.bal_mandal and user.bal_mandal.branch_id:
+        return user.bal_mandal.branch_id
+    return user.branch_id
+
+
 def _sanchalak_form_options(db: Session, user: User):
-    branch_id = user.bal_mandal.branch_id if user.bal_mandal else None
+    branch_id = _sanchalak_branch_id(user)
     bus_routes = (
         db.query(BusRoute)
         .filter(BusRoute.branch_id == branch_id, BusRoute.is_active.is_(True))
@@ -1177,6 +1183,98 @@ def reports_summary_export_xlsx(
         search_q=q or "",
     )
     return xlsx_download_response(xlsx_bytes, f"attendance_summary_{m_count}_months.xlsx")
+
+
+@router.get("/bus-routes")
+def sanchalak_bus_routes_list(
+    request: Request,
+    user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
+    msg: str | None = None,
+):
+    branch_id = _sanchalak_branch_id(user)
+    routes = (
+        db.query(BusRoute)
+        .filter(BusRoute.branch_id == branch_id)
+        .order_by(BusRoute.name)
+        .all()
+        if branch_id
+        else []
+    )
+    route_counts: dict[str, int] = {}
+    if user.bal_mandal_id:
+        children_on_bus = (
+            db.query(Child.bus_route, func.count(Child.id))
+            .filter(
+                Child.bal_mandal_id == user.bal_mandal_id,
+                Child.uses_bus.is_(True),
+                Child.is_active.is_(True),
+            )
+            .group_by(Child.bus_route)
+            .all()
+        )
+        route_counts = {r_name: cnt for r_name, cnt in children_on_bus if r_name}
+
+    branch_name = (
+        user.bal_mandal.branch.name
+        if user.bal_mandal and user.bal_mandal.branch
+        else "your branch"
+    )
+    return templates.TemplateResponse(
+        "bus_routes/index.html",
+        _ctx(
+            request,
+            user,
+            active="bus_routes",
+            routes=routes,
+            route_counts=route_counts,
+            msg=msg,
+            role_base="/sanchalak",
+            enroll_url="/sanchalak/children/add",
+            scope_title=user.bal_mandal.name if user.bal_mandal else "Sanchalak",
+            scope_name=branch_name,
+        ),
+    )
+
+
+@router.post("/bus-routes/add")
+def sanchalak_bus_route_add(
+    request: Request,
+    user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
+    name: str = Form(...),
+):
+    branch_id = _sanchalak_branch_id(user)
+    if not branch_id:
+        return RedirectResponse("/sanchalak/bus-routes?msg=no_branch", status_code=303)
+    clean_name = name.strip()
+    if not clean_name:
+        return RedirectResponse("/sanchalak/bus-routes?msg=empty", status_code=303)
+    existing = (
+        db.query(BusRoute)
+        .filter(BusRoute.branch_id == branch_id, func.lower(BusRoute.name) == clean_name.lower())
+        .first()
+    )
+    if existing:
+        return RedirectResponse("/sanchalak/bus-routes?msg=exists", status_code=303)
+    db.add(BusRoute(name=clean_name[:100], branch_id=branch_id))
+    db.commit()
+    return RedirectResponse("/sanchalak/bus-routes?msg=added", status_code=303)
+
+
+@router.post("/bus-routes/{route_id}/delete")
+def sanchalak_bus_route_delete(
+    route_id: int,
+    request: Request,
+    user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
+):
+    branch_id = _sanchalak_branch_id(user)
+    br = db.get(BusRoute, route_id)
+    if br and branch_id and br.branch_id == branch_id:
+        db.delete(br)
+        db.commit()
+    return RedirectResponse("/sanchalak/bus-routes?msg=deleted", status_code=303)
 
 
 @router.get("/attendance-report")
