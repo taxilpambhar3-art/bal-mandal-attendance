@@ -3,31 +3,20 @@
 {% block title %}Branch Dashboard — Bal Mandal{% endblock %}
 {% block sidenav %}{% include "branch_admin/_nav.html" %}{% endblock %}
 {% block content %}
-<div class="hero-command-card">
-  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
-    <div>
-      <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-        <span class="hero-role-chip"><i class="bi bi-building-fill"></i>{{ branch.name if branch else 'Branch' }}</span>
-        <span class="text-muted small fw-semibold">{{ week.week_label }} ({{ gujarati_month(week.month) }}) · {{ week.date.strftime('%d %B %Y') }}</span>
-      </div>
-      <h5 class="fw-bold mb-0 text-dark">
-        {{ branch.name if branch else 'Branch' }} — Dashboard
-      </h5>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-      <a href="/branch-admin/face-scan" class="btn btn-role-grad btn-sm px-3">
-        <i class="bi bi-camera-video-fill me-1"></i>Start Face Scan
-      </a>
-      <a href="/branch-admin/children/add" class="btn btn-light border btn-sm fw-semibold px-3">
-        <i class="bi bi-person-plus-fill text-success me-1"></i>Add Child
-      </a>
-      <button type="button" class="btn btn-light border btn-sm fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#addBranchEventModal">
-        <i class="bi bi-calendar-plus-fill text-primary me-1"></i>Add Event
-      </button>
-      <a href="/branch-admin/bal-mandals/add" class="btn btn-light border btn-sm fw-semibold px-3">
-        <i class="bi bi-plus-lg text-success me-1"></i>New Mandal
-      </a>
-    </div>
+<div class="hero-command-card d-flex justify-content-end align-items-center flex-wrap gap-2">
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="/branch-admin/face-scan" class="btn btn-role-grad btn-sm px-3">
+      <i class="bi bi-camera-video-fill me-1"></i>Start Face Scan
+    </a>
+    <a href="/branch-admin/children/add" class="btn btn-light border btn-sm fw-semibold px-3">
+      <i class="bi bi-person-plus-fill text-success me-1"></i>Add Child
+    </a>
+    <button type="button" class="btn btn-light border btn-sm fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#addBranchEventModal">
+      <i class="bi bi-calendar-plus-fill text-primary me-1"></i>Add Event
+    </button>
+    <a href="/branch-admin/bal-mandals/add" class="btn btn-light border btn-sm fw-semibold px-3">
+      <i class="bi bi-plus-lg text-success me-1"></i>New Mandal
+    </a>
   </div>
 </div>
 
@@ -324,66 +313,17 @@
   </div>
 </div>
 
-<!-- Main Row: Mandal Performance Graph & Live Scans -->
+<!-- Main Row: Mandal Performance Graph -->
 <div class="row g-3 mb-4">
-  <!-- Mandal Breakdown with Chart -->
-  <div class="col-lg-7">
+  <div class="col-12">
     <div class="panel h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h6 class="mb-0"><i class="bi bi-bar-chart-fill text-success me-2"></i>Bal Mandal-wise Attendance Graph (This Week)</h6>
         <span class="badge badge-soft-success">Live Comparison</span>
       </div>
 
-      <div class="chart-container" style="height: 180px;">
+      <div class="chart-container" style="height: 210px;">
         <canvas id="branchDashChart"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- Live Today's Scans -->
-  <div class="col-lg-5">
-    <div class="panel h-100 d-flex flex-column justify-content-between">
-      <div>
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h6 class="mb-0"><i class="bi bi-broadcast text-danger me-2"></i>Today's Live Camera Feed</h6>
-          <span class="badge badge-soft-info">{{ today_scans|length }} Scans</span>
-        </div>
-
-        <div style="max-height: 280px; overflow-y: auto;" class="pe-1">
-          {% for a in today_scans %}
-          <div class="d-flex align-items-center gap-2 p-2 border-bottom">
-            {% if a.scan_photo %}
-            <img src="/static/uploads/{{ a.scan_photo }}" class="rounded shadow-sm" style="width: 40px; height: 40px; object-fit: cover; border: 2px solid #10b981;" alt="">
-            {% elif a.child and a.child.face_photo %}
-            <img src="/static/uploads/{{ a.child.face_photo }}" class="rounded shadow-sm" style="width: 40px; height: 40px; object-fit: cover; border: 2px solid #3b82f6;" alt="">
-            {% else %}
-            <div style="width: 40px; height: 40px; border-radius: 6px; background: #cbd5e1; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #475569;">
-              {{ a.child.name[0] if a.child else '?' }}
-            </div>
-            {% endif %}
-            <div class="flex-grow-1 overflow-hidden">
-              <div style="font-size: 13.5px;" class="fw-bold text-truncate">{{ a.child.name if a.child else 'Child' }}</div>
-              <small class="text-muted d-block" style="font-size:11px;">
-                {{ format_dt(a.scanned_at) }} · <span class="text-primary">{{ a.bal_mandal.name if a.bal_mandal else '' }}</span>
-              </small>
-            </div>
-            <i class="bi bi-check-circle-fill text-success fs-5"></i>
-          </div>
-          {% else %}
-          <div class="text-center py-4 text-muted small">
-            <i class="bi bi-clock-history me-1"></i>No scans recorded today yet.
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-
-      <div class="pt-3 border-top mt-3 d-flex gap-2">
-        <a href="/branch-admin/attendance" class="btn btn-outline-secondary btn-sm flex-grow-1 fw-bold">
-          <i class="bi bi-clock-history me-1"></i>View All Scans
-        </a>
-        <a href="/branch-admin/reports" class="btn btn-outline-success btn-sm flex-grow-1 fw-bold">
-          <i class="bi bi-file-earmark-bar-graph me-1"></i>Complete Reports
-        </a>
       </div>
     </div>
   </div>
