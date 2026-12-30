@@ -310,3 +310,35 @@ class AppSetting(Base):
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(String(255), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now, onupdate=ist_now)
+
+
+class CourseFile(Base):
+    __tablename__ = "course_files"
+
+    filename: Mapped[str] = mapped_column(String(255), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
+    is_compressed: Mapped[bool] = mapped_column(Boolean, default=False)
+    data_b64: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now)
+
+
+class CourseMaterial(Base):
+    __tablename__ = "course_materials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(80), default="General")
+    target_grade: Mapped[str] = mapped_column(String(60), default="All Grades")
+    material_type: Mapped[str] = mapped_column(String(30), default="document")
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default="")
+    file_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    original_filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    original_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    file_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    is_compressed: Mapped[bool] = mapped_column(Boolean, default=False)
+    external_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True, default="")
+    created_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=ist_now)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    creator = relationship("User", foreign_keys=[created_by_id])

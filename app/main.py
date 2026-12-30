@@ -15,9 +15,9 @@ from datetime import date
 from .auth import ROLE_HOME, ROLE_LABEL, ROLE_THEME, heal_password_hashes
 from .database import Base, SessionLocal, engine, DATA_DIR
 from .deps import AuthRedirect
-from .models import AppSetting, Attendance, BalMandal, Branch, Child, Event, StoredPhoto, User
+from .models import AppSetting, Attendance, BalMandal, Branch, Child, CourseFile, CourseMaterial, Event, StoredPhoto, User
 from .report_utils import user_can_view_event_report
-from .routers import auth, branch_admin, dossier, notifications, sanchalak, spotlight, super_admin
+from .routers import auth, branch_admin, courses, dossier, notifications, sanchalak, spotlight, super_admin
 from .seed import seed_if_empty
 from .settings_utils import APP_UPDATE_HIGHLIGHTS, LATEST_ANDROID_VERSION, LATEST_ANDROID_VERSION_CODE, LATEST_APK_URL
 from .weeks import current_week_info, format_dt, gujarati_month, ist_today, week_number_for
@@ -107,11 +107,13 @@ super_admin.templates = templates
 branch_admin.templates = templates
 sanchalak.templates = templates
 dossier.templates = templates
+courses.templates = templates
 
 app.include_router(auth.router)
 app.include_router(super_admin.router)
 app.include_router(branch_admin.router)
 app.include_router(sanchalak.router)
+app.include_router(courses.router)
 app.include_router(spotlight.router)
 app.include_router(dossier.router)
 app.include_router(notifications.router)
@@ -223,6 +225,34 @@ def on_startup():
                         read_at DATETIME
                     )
                     """)
+                    conn.exec_driver_sql("""
+                    CREATE TABLE IF NOT EXISTS course_files (
+                        filename VARCHAR(255) PRIMARY KEY,
+                        content_type VARCHAR(120) DEFAULT 'application/octet-stream',
+                        is_compressed BOOLEAN DEFAULT 0,
+                        data_b64 TEXT NOT NULL,
+                        created_at DATETIME
+                    )
+                    """)
+                    conn.exec_driver_sql("""
+                    CREATE TABLE IF NOT EXISTS course_materials (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        title VARCHAR(200) NOT NULL,
+                        category VARCHAR(80) DEFAULT 'General',
+                        target_grade VARCHAR(60) DEFAULT 'All Grades',
+                        material_type VARCHAR(30) DEFAULT 'document',
+                        description TEXT DEFAULT '',
+                        file_name VARCHAR(255) DEFAULT NULL,
+                        original_filename VARCHAR(255) DEFAULT NULL,
+                        original_size INTEGER DEFAULT NULL,
+                        file_size INTEGER DEFAULT NULL,
+                        is_compressed BOOLEAN DEFAULT 0,
+                        external_url VARCHAR(500) DEFAULT '',
+                        created_by_id INTEGER DEFAULT NULL,
+                        created_at DATETIME,
+                        is_active BOOLEAN DEFAULT 1
+                    )
+                    """)
                 except Exception as e:
                     print("Notifications sqlite migration warning:", e)
 
@@ -279,6 +309,30 @@ def on_startup():
                     key VARCHAR(100) PRIMARY KEY,
                     value VARCHAR(255) DEFAULT '',
                     updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                )""",
+                """CREATE TABLE IF NOT EXISTS course_files (
+                    filename VARCHAR(255) PRIMARY KEY,
+                    content_type VARCHAR(120) DEFAULT 'application/octet-stream',
+                    is_compressed BOOLEAN DEFAULT FALSE,
+                    data_b64 TEXT NOT NULL,
+                    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                )""",
+                """CREATE TABLE IF NOT EXISTS course_materials (
+                    id SERIAL PRIMARY KEY,
+                    title VARCHAR(200) NOT NULL,
+                    category VARCHAR(80) DEFAULT 'General',
+                    target_grade VARCHAR(60) DEFAULT 'All Grades',
+                    material_type VARCHAR(30) DEFAULT 'document',
+                    description TEXT DEFAULT '',
+                    file_name VARCHAR(255) DEFAULT NULL,
+                    original_filename VARCHAR(255) DEFAULT NULL,
+                    original_size INTEGER DEFAULT NULL,
+                    file_size INTEGER DEFAULT NULL,
+                    is_compressed BOOLEAN DEFAULT FALSE,
+                    external_url VARCHAR(500) DEFAULT '',
+                    created_by_id INTEGER DEFAULT NULL,
+                    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    is_active BOOLEAN DEFAULT TRUE
                 )""",
             ]
             for stmt in pg_stmts:
