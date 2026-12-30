@@ -69,7 +69,7 @@
         {% for r in rows %}
         <tr>
           <td>
-            <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" title="View Child Profile">
+            <a href="javascript:void(0)" data-id="{{ r.child.id }}" onclick="openDossier('child', Number(this.dataset.id))" title="View Child Profile">
               {% if r.child.face_photo %}
               <img src="/static/uploads/{{ r.child.face_photo }}" class="rounded-circle shadow-sm" style="width:42px;height:42px;object-fit:cover;border:2px solid #3b82f6;" alt="" onerror="this.onerror=null; this.src='/static/img/avatar-placeholder.svg';">
               {% else %}
@@ -81,7 +81,7 @@
           </td>
           <td>
             <div class="fw-bold text-dark d-flex align-items-center gap-1 flex-wrap">
-              <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="dossier-link text-dark" title="View Child Profile">
+              <a href="javascript:void(0)" data-id="{{ r.child.id }}" onclick="openDossier('child', Number(this.dataset.id))" class="dossier-link text-dark" title="View Child Profile">
                 {{ r.child.name }}
               </a>
               {% if not r.child.is_active %}
@@ -117,7 +117,7 @@
           </td>
           <td>
             {% if r.branch %}
-            <a href="javascript:void(0)" onclick="openDossier('branch', {{ r.branch.id }})" class="fw-semibold text-primary text-decoration-none dossier-link" title="View Branch Details">
+            <a href="javascript:void(0)" data-id="{{ r.branch.id }}" onclick="openDossier('branch', Number(this.dataset.id))" class="fw-semibold text-primary text-decoration-none dossier-link" title="View Branch Details">
               {{ r.branch.name }}
             </a>
             <small class="text-muted d-block">{{ r.branch.city }}</small>
@@ -127,7 +127,7 @@
           </td>
           <td>
             {% if r.mandal %}
-            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ r.mandal.id }})" class="badge bg-light text-dark border text-decoration-none dossier-badge-link" title="View Bal Mandal Details">
+            <a href="javascript:void(0)" data-id="{{ r.mandal.id }}" onclick="openDossier('mandal', Number(this.dataset.id))" class="badge bg-light text-dark border text-decoration-none dossier-badge-link" title="View Bal Mandal Details">
               <i class="bi bi-diagram-3 text-success me-1"></i>{{ r.mandal.name }}
             </a>
             {% else %}
@@ -147,7 +147,7 @@
             <div class="d-flex align-items-center gap-2">
               <div class="progress flex-grow-1" style="height: 6px; width: 50px;">
                 <div class="progress-bar {% if r.rate >= 75 %}bg-success{% elif r.rate >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
-                     style="width: {{ r.rate }}%;"></div>
+                     data-progress="{{ r.rate }}"></div>
               </div>
               <span class="fw-bold" style="font-size: 11.5px;">{{ r.rate }}% ({{ r.pres_count }} sessions)</span>
             </div>
@@ -161,7 +161,7 @@
           </td>
           <td class="text-end text-nowrap">
             <div class="btn-group btn-group-sm">
-              <a href="javascript:void(0)" onclick="openDossier('child', {{ r.child.id }})" class="btn btn-outline-danger" title="View Child Profile">
+              <a href="javascript:void(0)" data-id="{{ r.child.id }}" onclick="openDossier('child', Number(this.dataset.id))" class="btn btn-outline-danger" title="View Child Profile">
                 <i class="bi bi-person-vcard me-1"></i>Profile
               </a>
               <a href="/super-admin/children/{{ r.child.id }}/edit" class="btn btn-outline-warning" title="Edit Child Details">

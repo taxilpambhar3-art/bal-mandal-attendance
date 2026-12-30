@@ -160,8 +160,8 @@
           <div class="d-flex align-items-center gap-1">
             <!-- Record Attendance: automatically visible when start time arrives, disappears when time is up -->
             <a href="/super-admin/events/{{ evt.id }}/attendance" 
-               class="btn btn-success btn-xs fw-semibold att-record-btn py-1 px-2" 
-               style="font-size: 11px; {{ '' if ws.can_record else 'display:none;' }}">
+               class="btn btn-success btn-xs fw-semibold att-record-btn py-1 px-2 {% if not ws.can_record %}hidden-att-btn{% endif %}" 
+               style="font-size: 11px;">
               <i class="bi bi-camera-video-fill me-1"></i>Record Attendance (હાજરી પૂરો)
             </a>
             <a href="/super-admin/events/{{ evt.id }}/attendance" 
@@ -272,7 +272,7 @@
         <span class="badge badge-soft-info" style="font-size: 12px;">Week 1–5 Reset</span>
       </div>
       <div class="chart-container" style="height: 220px;">
-        <canvas id="superDashChart"></canvas>
+        <canvas id="superDashChart" data-week-stats='{{ (week_stats or []) | tojson }}'></canvas>
       </div>
       <small class="text-muted d-block mt-2" style="font-size: 12px;">
         * Week 1 resets on the 1st of every month.
@@ -294,7 +294,7 @@
         </div>
         <div class="flex-grow-1">
           <div class="d-flex justify-content-between align-items-center">
-            <a href="javascript:void(0)" onclick="openDossier('branch', {{ r.branch.id }})" class="fw-bold text-dark text-decoration-none dossier-link" style="font-size: 13px;" title="View Branch Details">{{ r.branch.name }}</a>
+            <a href="javascript:void(0)" data-id="{{ r.branch.id }}" onclick="openDossier('branch', Number(this.dataset.id))" class="fw-bold text-dark text-decoration-none dossier-link" style="font-size: 13px;" title="View Branch Details">{{ r.branch.name }}</a>
             <small class="fw-bold text-success">{{ r.rate }}%</small>
           </div>
           <small class="text-muted d-block" style="font-size:12px;">
@@ -305,7 +305,7 @@
           </small>
           <div class="progress mt-1" style="height: 6px;">
             <div class="progress-bar {% if loop.index==1 %}bg-success{% elif loop.index==2 %}bg-primary{% else %}bg-warning{% endif %}"
-                 style="width: {{ r.rate }}%;"></div>
+                 data-progress="{{ r.rate }}"></div>
           </div>
         </div>
       </div>
@@ -326,7 +326,7 @@
         </div>
         <div class="flex-grow-1 min-w-0">
           <div class="d-flex justify-content-between align-items-center gap-2">
-            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ m.id }})" class="fw-bold text-dark text-decoration-none dossier-link text-truncate" style="font-size: 13px;" title="View Bal Mandal Details">{{ m.name }}</a>
+            <a href="javascript:void(0)" data-id="{{ m.id }}" onclick="openDossier('mandal', Number(this.dataset.id))" class="fw-bold text-dark text-decoration-none dossier-link text-truncate" style="font-size: 13px;" title="View Bal Mandal Details">{{ m.name }}</a>
             <small class="fw-bold text-success flex-shrink-0">{{ m.rate }}%</small>
           </div>
           <small class="text-muted d-block" style="font-size:12px;">
@@ -336,7 +336,7 @@
           </small>
           <div class="progress mt-1" style="height: 6px;">
             <div class="progress-bar {% if loop.index==1 %}bg-success{% elif loop.index==2 %}bg-primary{% else %}bg-warning{% endif %}"
-                 style="width: {{ m.rate }}%;"></div>
+                 data-progress="{{ m.rate }}"></div>
           </div>
         </div>
       </div>
@@ -375,7 +375,7 @@
             <div class="d-flex align-items-center gap-2">
               <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:12px;">{{ r.branch.code }}</span>
               <h3 class="h6 fw-bold text-dark mb-0">
-                <a href="javascript:void(0)" onclick="openDossier('branch', {{ r.branch.id }})" class="fw-bold text-dark text-decoration-none dossier-link" title="View Branch Details">{{ r.branch.name }}</a>
+                <a href="javascript:void(0)" data-id="{{ r.branch.id }}" onclick="openDossier('branch', Number(this.dataset.id))" class="fw-bold text-dark text-decoration-none dossier-link" title="View Branch Details">{{ r.branch.name }}</a>
               </h3>
             </div>
             <small class="text-muted d-block mt-1" style="font-size: 12px;">
@@ -384,7 +384,7 @@
             </small>
           </div>
           <div class="d-flex gap-2 flex-wrap">
-            <a href="javascript:void(0)" onclick="openDossier('branch', {{ r.branch.id }})" class="btn btn-outline-secondary btn-sm fw-semibold" title="View Full Branch Details">
+            <a href="javascript:void(0)" data-id="{{ r.branch.id }}" onclick="openDossier('branch', Number(this.dataset.id))" class="btn btn-outline-secondary btn-sm fw-semibold" title="View Full Branch Details">
               <i class="bi bi-info-circle me-1"></i>Details
             </a>
             <a href="/super-admin/branches/{{ r.branch.id }}/summary" class="btn btn-outline-primary btn-sm fw-semibold">
@@ -424,7 +424,7 @@
         <!-- Progress Bar -->
         <div class="progress mb-3" style="height: 6px;">
           <div class="progress-bar {% if r.rate >= 75 %}bg-success{% elif r.rate >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
-               style="width: {{ r.rate }}%;"></div>
+               data-progress="{{ r.rate }}"></div>
         </div>
 
         <!-- Bal Mandals List under this Branch -->
@@ -449,7 +449,7 @@
                 {% for m in r.mandals_detail %}
                 <tr>
                   <td class="fw-semibold text-dark">
-                    <a href="javascript:void(0)" onclick="openDossier('mandal', {{ m.id }})" class="dossier-link text-dark" title="View Bal Mandal Details">
+                    <a href="javascript:void(0)" data-id="{{ m.id }}" onclick="openDossier('mandal', Number(this.dataset.id))" class="dossier-link text-dark" title="View Bal Mandal Details">
                       <i class="bi bi-diagram-3-fill text-primary me-1"></i>{{ m.name }}
                     </a>
                   </td>
@@ -481,8 +481,8 @@
 {% block scripts %}
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-  const weekStats = {{ (week_stats or []) | tojson }};
   const canvasSuperDash = document.getElementById('superDashChart');
+  const weekStats = canvasSuperDash ? JSON.parse(canvasSuperDash.dataset.weekStats || '[]') : [];
 
   if (typeof Chart !== 'undefined' && canvasSuperDash && Array.isArray(weekStats)) {
     new Chart(canvasSuperDash.getContext('2d'), {
