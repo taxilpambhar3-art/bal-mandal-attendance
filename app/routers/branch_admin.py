@@ -533,6 +533,7 @@ def children_list(
         "attendance_status": (attendance_status or "").strip(),
         "uses_bus": (uses_bus or "").strip(),
         "zone": (zone or "").strip(),
+        "city": "",
         "leader": (leader or "").strip(),
         "address": (address or "").strip(),
         "guardian": (guardian or "").strip(),

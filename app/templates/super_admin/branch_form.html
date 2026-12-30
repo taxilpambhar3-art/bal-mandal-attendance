@@ -39,11 +39,13 @@
         </div>
         <div class="col-md-6">
           <label class="form-label small fw-semibold">City <span class="text-danger">*</span></label>
-          <select name="city" class="form-select form-select-sm">
+          <select name="city" id="branchCitySelect" class="form-select form-select-sm" onchange="toggleCustomCity(this.value)" required>
             {% for c in cities %}
-            <option {% if branch and branch.city==c %}selected{% endif %}>{{ c }}</option>
+            <option value="{{ c }}" {% if branch and branch.city==c %}selected{% endif %}>{{ c }}</option>
             {% endfor %}
+            <option value="__other__">+ Other (Enter Custom City)</option>
           </select>
+          <input type="text" name="custom_city" id="customCityInput" class="form-control form-control-sm mt-2 d-none" placeholder="Enter city name...">
         </div>
         <div class="col-md-6">
           <label class="form-label small fw-semibold">Contact Phone</label>
@@ -143,6 +145,20 @@
 </div>
 
 <script>
+function toggleCustomCity(val) {
+  const inp = document.getElementById('customCityInput');
+  if (!inp) return;
+  if (val === '__other__') {
+    inp.classList.remove('d-none');
+    inp.required = true;
+    inp.focus();
+  } else {
+    inp.classList.add('d-none');
+    inp.required = false;
+    inp.value = '';
+  }
+}
+
 function togglePassType() {
   const inp = document.getElementById('adminPasswordInput');
   const ico = document.getElementById('passEyeIcon');

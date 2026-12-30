@@ -272,13 +272,14 @@ def apply_child_filters(
     face_status: Optional[str] = None,
     uses_bus: Optional[str] = None,
     zone: Optional[str] = None,
+    city: Optional[str] = None,
     leader: Optional[str] = None,
     address: Optional[str] = None,
     guardian: Optional[str] = None,
 ):
     """Apply comprehensive all-field filters onto a SQLAlchemy Child query."""
     from sqlalchemy import or_
-    from .models import Child, User
+    from .models import Branch, Child, User
 
     if q and q.strip():
         term = f"%{q.strip()}%"
@@ -332,6 +333,9 @@ def apply_child_filters(
     if zone and zone.strip():
         query = query.filter(Child.zone == zone.strip())
 
+    if city and city.strip():
+        query = query.filter(Branch.city == city.strip())
+
     if leader and leader.strip():
         leader_val = leader.strip()
         sanchalak_mandal_ids = [
@@ -365,7 +369,7 @@ def apply_child_filters(
 
 def build_child_filter_options(db, mandal_ids: Optional[list[int]] = None, branch_id: Optional[int] = None) -> dict:
     """Collect distinct dropdown options for Child directory filters."""
-    from .models import BusRoute, Child, User
+    from .models import Branch, BusRoute, Child, User
 
     child_q = db.query(Child)
     if mandal_ids is not None:
@@ -400,11 +404,17 @@ def build_child_filter_options(db, mandal_ids: Optional[list[int]] = None, branc
         if u.full_name and u.full_name.strip():
             leaders_set.add(u.full_name.strip())
     leaders = sorted(leaders_set)
+    cities = sorted({
+        row[0].strip()
+        for row in db.query(Branch.city).distinct().all()
+        if row[0] and row[0].strip()
+    })
 
     return {
         "standards": standards,
         "positions": positions,
         "zones": zones,
+        "cities": cities,
         "bus_routes": bus_routes,
         "leaders": leaders,
     }

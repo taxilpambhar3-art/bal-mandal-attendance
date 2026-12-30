@@ -34,7 +34,69 @@ from ..child_utils import (
 router = APIRouter(prefix="/super-admin", tags=["super-admin"])
 templates: Jinja2Templates | None = None
 
-CITIES = ["Ahmedabad", "Surat", "Vadodara", "Rajkot", "Bhavnagar"]
+CITIES = [
+    "Ahmedabad",
+    "Amreli",
+    "Anand",
+    "Ankleshwar",
+    "Bardoli",
+    "Bengaluru",
+    "Bharuch",
+    "Bhavnagar",
+    "Bhuj",
+    "Bilimora",
+    "Botad",
+    "Chennai",
+    "Dahod",
+    "Deesa",
+    "Delhi",
+    "Dwarka",
+    "Gandhidham",
+    "Gandhinagar",
+    "Godhra",
+    "Gondal",
+    "Himmatnagar",
+    "Hyderabad",
+    "Indore",
+    "Jaipur",
+    "Jamnagar",
+    "Jetpur",
+    "Junagadh",
+    "Kalol",
+    "Keshod",
+    "Khambhat",
+    "Kolkata",
+    "Kutch",
+    "Mahesana",
+    "Modasa",
+    "Morbi",
+    "Mumbai",
+    "Nadiad",
+    "Navsari",
+    "Palanpur",
+    "Patan",
+    "Porbandar",
+    "Pune",
+    "Rajkot",
+    "Rajpipla",
+    "Surat",
+    "Surendranagar",
+    "Unjha",
+    "Vadodara",
+    "Valsad",
+    "Vapi",
+    "Veraval",
+    "Visnagar",
+]
+
+
+def _all_cities(db: Session) -> list[str]:
+    db_cities = {
+        row[0].strip()
+        for row in db.query(Branch.city).distinct().all()
+        if row[0] and row[0].strip()
+    }
+    return sorted(set(CITIES) | db_cities)
 
 
 def _save_data_url(data_url: str, prefix: str = "scan") -> str | None:
@@ -246,8 +308,18 @@ def branches_list(
     request: Request,
     user: User = Depends(role_required("super_admin")),
     db: Session = Depends(get_db),
+    city: str | None = None,
 ):
-    branches = db.query(Branch).options(joinedload(Branch.bal_mandals)).order_by(Branch.name).all()
+    selected_city = (city or "").strip()
+    branches_q = db.query(Branch).options(joinedload(Branch.bal_mandals))
+    if selected_city:
+        branches_q = branches_q.filter(Branch.city == selected_city)
+    branches = branches_q.order_by(Branch.name).all()
+    cities = sorted({
+        row[0].strip()
+        for row in db.query(Branch.city).distinct().all()
+        if row[0] and row[0].strip()
+    })
     week = current_week_info()
     rows = []
     for b in branches:
@@ -305,7 +377,7 @@ def branches_list(
         })
     return templates.TemplateResponse(
         "super_admin/branches.html",
-        _ctx(request, user, active="branches", rows=rows),
+        _ctx(request, user, active="branches", rows=rows, cities=cities, selected_city=selected_city),
     )
 
 
@@ -418,10 +490,11 @@ def branch_summary_view(
 def branch_add_form(
     request: Request,
     user: User = Depends(role_required("super_admin")),
+    db: Session = Depends(get_db),
 ):
     return templates.TemplateResponse(
         "super_admin/branch_form.html",
-        _ctx(request, user, active="branches", branch=None, admin=None, cities=CITIES),
+        _ctx(request, user, active="branches", branch=None, admin=None, cities=_all_cities(db)),
     )
 
 
@@ -433,6 +506,7 @@ def branch_add(
     name: str = Form(...),
     code: str = Form(...),
     city: str = Form(...),
+    custom_city: str = Form(""),
     phone: str = Form(""),
     address: str = Form(""),
     admin_name: str = Form(""),
@@ -442,10 +516,11 @@ def branch_add(
     admin_password: str = Form(""),
     status: str = Form("Active"),
 ):
+    final_city = custom_city.strip() if city.strip() == "__other__" and custom_city.strip() else city.strip()
     branch = Branch(
         name=name.strip(),
         code=code.strip(),
-        city=city,
+        city=final_city or "Rajkot",
         phone=phone.strip() or None,
         address=address.strip() or None,
         is_active=status == "Active",
@@ -508,7 +583,7 @@ def branch_edit_form(
     )
     return templates.TemplateResponse(
         "super_admin/branch_form.html",
-        _ctx(request, user, active="branches", branch=branch, admin=admin, cities=CITIES),
+        _ctx(request, user, active="branches", branch=branch, admin=admin, cities=_all_cities(db)),
     )
 
 
@@ -521,6 +596,7 @@ def branch_edit(
     name: str = Form(...),
     code: str = Form(...),
     city: str = Form(...),
+    custom_city: str = Form(""),
     phone: str = Form(""),
     address: str = Form(""),
     admin_name: str = Form(""),
@@ -533,9 +609,10 @@ def branch_edit(
     branch = db.get(Branch, branch_id)
     if not branch:
         return RedirectResponse("/super-admin/branches", status_code=303)
+    final_city = custom_city.strip() if city.strip() == "__other__" and custom_city.strip() else city.strip()
     branch.name = name.strip()
     branch.code = code.strip()
-    branch.city = city
+    branch.city = final_city or branch.city
     branch.phone = phone.strip() or None
     branch.address = address.strip() or None
     branch.is_active = status == "Active"
@@ -944,6 +1021,7 @@ def children_list(
     attendance_status: str | None = None,
     uses_bus: str | None = None,
     zone: str | None = None,
+    city: str | None = None,
     leader: str | None = None,
     address: str | None = None,
     guardian: str | None = None,
@@ -977,6 +1055,7 @@ def children_list(
         face_status=face_status,
         uses_bus=uses_bus,
         zone=zone,
+        city=city,
         leader=leader,
         address=address,
         guardian=guardian,
@@ -1027,6 +1106,7 @@ def children_list(
         "attendance_status": (attendance_status or "").strip(),
         "uses_bus": (uses_bus or "").strip(),
         "zone": (zone or "").strip(),
+        "city": (city or "").strip(),
         "leader": (leader or "").strip(),
         "address": (address or "").strip(),
         "guardian": (guardian or "").strip(),

@@ -10,6 +10,7 @@
   filter_vals.attendance_status,
   filter_vals.uses_bus,
   filter_vals.zone,
+  filter_vals.city,
   filter_vals.leader,
   filter_vals.guardian,
   filter_vals.address
@@ -171,6 +172,18 @@
             {% endfor %}
           </select>
         </div>
+
+        {% if show_branch_filter %}
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">City:</label>
+          <select name="city" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Cities</option>
+            {% for c in filter_options.cities %}
+            <option value="{{ c }}" {% if filter_vals.city == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
 
         <div class="col-6 col-md-3 col-lg-2">
           <label class="form-label small fw-bold text-secondary mb-1">Sanchalak / Head / Leader:</label>
