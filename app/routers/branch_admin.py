@@ -13,6 +13,11 @@ from sqlalchemy.orm import Session, joinedload
 from ..auth import hash_password
 from ..database import UPLOAD_DIR, get_db
 from ..deps import role_required, safe_int
+from ..excel_utils import (
+    build_attendance_report_xlsx,
+    build_multi_month_report_xlsx,
+    xlsx_download_response,
+)
 from ..face_matcher import compare_face_photos
 from ..models import Attendance, BalMandal, BusRoute, Child, Event, User
 from ..report_utils import (
@@ -1339,17 +1344,16 @@ def top_attendees(
     )
 
 
-@router.get("/reports")
-def reports(
+def _collect_branch_report_data(
     request: Request,
-    user: User = Depends(role_required("branch_admin")),
-    db: Session = Depends(get_db),
-    type: str | None = None,
-    year: str | None = None,
-    month: str | None = None,
-    week: str | None = None,
-    mandal_id: str | None = None,
-):
+    user: User,
+    db: Session,
+    type: str | None,
+    year: str | None,
+    month: str | None,
+    week: str | None,
+    mandal_id: str | None,
+) -> dict:
     info = current_week_info()
     year_val = safe_int(year) or info["year"]
     month_val = safe_int(month) or info["month"]
@@ -1360,7 +1364,7 @@ def reports(
     if report_type in ("weekly", "week") and not week_val:
         week_val = info["week_number"] if month_val == info["month"] and year_val == info["year"] else 1
 
-    mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).all()
+    mandals = db.query(BalMandal).options(joinedload(BalMandal.branch), joinedload(BalMandal.sanchalak)).filter(BalMandal.branch_id == user.branch_id).all()
     bm_ids = [m.id for m in mandals]
     active_bm_ids = [m_id] if m_id and m_id in bm_ids else bm_ids
 
@@ -1374,6 +1378,7 @@ def reports(
 
     comparison = []
     chart_comparison = []
+    breakdown_rows = []
     target_mandals = [m for m in mandals if m.id in active_bm_ids]
 
     for m in target_mandals:
@@ -1399,6 +1404,49 @@ def reports(
                 "rate": m_stat.get("rate", 0.0),
             }
         )
+        breakdown_rows.append(
+            {
+                "branch": m.branch.name if m.branch else (user.branch.name if user.branch else "Branch"),
+                "city": m.branch.city if m.branch else (user.branch.city if user.branch else "—"),
+                "mandal": m.name,
+                "sanchalak": m.sanchalak.full_name if m.sanchalak else "—",
+                "children": m_stat.get("children", 0),
+                "present": m_stat.get("present", 0),
+                "slot_present": m_stat.get("slot_present", 0),
+                "sessions": m_stat.get("sessions", 0),
+                "avg_present": m_stat.get("avg_present", 0.0),
+                "rate": m_stat.get("rate", 0.0),
+            }
+        )
+
+    return {
+        "year_val": year_val,
+        "month_val": month_val,
+        "week_val": week_val,
+        "m_id": m_id,
+        "report_type": report_type,
+        "mandals": mandals,
+        "active_bm_ids": active_bm_ids,
+        "metrics": metrics,
+        "comparison": comparison,
+        "chart_comparison": chart_comparison,
+        "breakdown_rows": breakdown_rows,
+    }
+
+
+@router.get("/reports")
+def reports(
+    request: Request,
+    user: User = Depends(role_required("branch_admin")),
+    db: Session = Depends(get_db),
+    type: str | None = None,
+    year: str | None = None,
+    month: str | None = None,
+    week: str | None = None,
+    mandal_id: str | None = None,
+):
+    data = _collect_branch_report_data(request, user, db, type, year, month, week, mandal_id)
+    metrics = data["metrics"]
 
     return templates.TemplateResponse(
         "branch_admin/reports.html",
@@ -1406,11 +1454,11 @@ def reports(
             request,
             user,
             active="reports",
-            year=year_val,
-            month=month_val,
-            week_filter=week_val,
-            report_type=report_type,
-            month_label=f"{gujarati_month(month_val)} {year_val}",
+            year=data["year_val"],
+            month=data["month_val"],
+            week_filter=data["week_val"],
+            report_type=data["report_type"],
+            month_label=f"{gujarati_month(data['month_val'])} {data['year_val']}",
             total_children=metrics["total_children"],
             kpi_present=metrics["present"],
             kpi_absent=metrics["absent"],
@@ -1418,12 +1466,42 @@ def reports(
             active_sessions=metrics["active_sessions"],
             unique_present=metrics["unique_present"],
             week_rows=metrics["week_rows"],
-            comparison=comparison,
-            chart_comparison=chart_comparison,
-            mandals=mandals,
-            selected_mandal=m_id,
+            comparison=data["comparison"],
+            chart_comparison=data["chart_comparison"],
+            mandals=data["mandals"],
+            selected_mandal=data["m_id"],
         ),
     )
+
+
+@router.get("/reports/export.xlsx")
+def reports_export_xlsx(
+    request: Request,
+    user: User = Depends(role_required("branch_admin")),
+    db: Session = Depends(get_db),
+    type: str | None = None,
+    year: str | None = None,
+    month: str | None = None,
+    week: str | None = None,
+    mandal_id: str | None = None,
+):
+    data = _collect_branch_report_data(request, user, db, type, year, month, week, mandal_id)
+    branch_name = user.branch.name if user.branch else "Branch"
+    scope = branch_name
+    if data["m_id"] and data["breakdown_rows"]:
+        scope = f"{branch_name} — {data['breakdown_rows'][0]['mandal']}"
+    xlsx_bytes = build_attendance_report_xlsx(
+        db,
+        scope_label=scope,
+        scoped_mandal_ids=data["active_bm_ids"],
+        year_val=data["year_val"],
+        month_val=data["month_val"],
+        week_val=data["week_val"],
+        metrics=data["metrics"],
+        breakdown_rows=data["breakdown_rows"],
+    )
+    fname = f"branch_attendance_report_{gujarati_month(data['month_val'])}_{data['year_val']}.xlsx"
+    return xlsx_download_response(xlsx_bytes, fname)
 
 
 @router.get("/reports/summary")
@@ -1458,6 +1536,36 @@ def reports_summary(
             **summary,
         ),
     )
+
+
+@router.get("/reports/summary/export.xlsx")
+def reports_summary_export_xlsx(
+    request: Request,
+    user: User = Depends(role_required("branch_admin")),
+    db: Session = Depends(get_db),
+    months: str | None = None,
+    mandal_id: str | None = None,
+    q: str | None = None,
+):
+    m_count = max(1, min(safe_int(months) or 3, 24))
+    m_id = safe_int(mandal_id)
+    mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).order_by(BalMandal.name).all()
+    bm_ids = [m.id for m in mandals]
+    active_bm_ids = [m_id] if m_id and m_id in bm_ids else bm_ids
+    summary = compute_multi_month_summary(db, active_bm_ids, months=m_count, search_q=q or "")
+    scope = user.branch.name if user.branch else "Branch"
+    if m_id:
+        bm = db.get(BalMandal, m_id)
+        if bm:
+            scope = f"{scope} — {bm.name}"
+    xlsx_bytes = build_multi_month_report_xlsx(
+        db,
+        scope_label=scope,
+        scoped_mandal_ids=active_bm_ids,
+        summary=summary,
+        search_q=q or "",
+    )
+    return xlsx_download_response(xlsx_bytes, f"branch_attendance_summary_{m_count}_months.xlsx")
 
 
 @router.get("/bus-routes")

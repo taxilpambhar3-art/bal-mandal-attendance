@@ -11,9 +11,9 @@
     <a href="/sanchalak/reports/summary?months=3" class="btn btn-sm btn-primary fw-bold shadow-sm">
       <i class="bi bi-calendar-range-fill me-1"></i>Advance Report
     </a>
-    <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportTableToCSV()">
+    <a href="/sanchalak/reports/export.xlsx?type={{ report_type }}&year={{ year }}&month={{ month }}{% if week_filter %}&week={{ week_filter }}{% endif %}" class="btn btn-sm btn-outline-success shadow-sm" data-no-loader>
       <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
-    </button>
+    </a>
     <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" onclick="balMandalPrint()">
       <i class="bi bi-file-earmark-pdf me-1"></i>PDF Print
     </button>
@@ -397,10 +397,5 @@ document.addEventListener("DOMContentLoaded", function() {
     });
   }
 });
-
-// CSV Export Utility
-function exportTableToCSV() {
-  balMandalExportCSV('#reportsTable', 'attendance_report_{{ month_label }}.csv', true);
-}
 </script>
 {% endblock %}

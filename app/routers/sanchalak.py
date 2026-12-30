@@ -12,6 +12,11 @@ from sqlalchemy.orm import Session, joinedload
 
 from ..database import UPLOAD_DIR, get_db
 from ..deps import role_required, safe_int
+from ..excel_utils import (
+    build_attendance_report_xlsx,
+    build_multi_month_report_xlsx,
+    xlsx_download_response,
+)
 from ..face_matcher import compare_face_photos
 from ..models import Attendance, BalMandal, BusRoute, Child, Event, User
 from ..report_utils import (
@@ -970,42 +975,35 @@ def update_child_face(
     return RedirectResponse("/sanchalak/children", status_code=303)
 
 
-@router.get("/reports")
-def reports(
+def _collect_sanchalak_report_data(
     request: Request,
-    user: User = Depends(role_required("sanchalak")),
-    db: Session = Depends(get_db),
-    type: str | None = None,
-    year: str | None = None,
-    month: str | None = None,
-    week: str | None = None,
-):
+    user: User,
+    db: Session,
+    type: str | None,
+    year: str | None,
+    month: str | None,
+    week: str | None,
+) -> dict:
     info = current_week_info()
     year_val = safe_int(year) or info["year"]
     month_val = safe_int(month) or info["month"]
     week_val = safe_int(week)
     report_type = type or request.query_params.get("type") or ("weekly" if week_val else "monthly")
 
-    # If weekly view selected but no week number passed, default to current week
     if report_type in ("weekly", "week") and not week_val:
         week_val = info["week_number"] if month_val == info["month"] and year_val == info["year"] else 1
 
+    bm_ids = [user.bal_mandal_id] if user.bal_mandal_id else []
     metrics = compute_monthly_report_metrics(
         db,
-        [user.bal_mandal_id] if user.bal_mandal_id else [],
+        bm_ids,
         year_val,
         month_val,
         week_filter=week_val,
     )
-    total = metrics["total_children"]
-    week_rows = metrics["week_rows"]
-    total_present_sum = metrics["present"]
-    total_absent_sum = metrics["absent"]
-    active_sessions = metrics["active_sessions"]
-    avg = metrics["rate"]
 
     week_attendees = []
-    if week_val:
+    if week_val and user.bal_mandal_id:
         atts = (
             db.query(Attendance)
             .filter(
@@ -1032,27 +1030,100 @@ def reports(
                 "scan_photo": a.scan_photo if a else None,
             })
 
+    mandal = db.get(BalMandal, user.bal_mandal_id) if user.bal_mandal_id else None
+    breakdown_rows = []
+    if mandal:
+        m_stat = metrics["mandal_metrics"].get(mandal.id, {})
+        breakdown_rows.append(
+            {
+                "branch": mandal.branch.name if mandal.branch else "—",
+                "city": mandal.branch.city if mandal.branch else "—",
+                "mandal": mandal.name,
+                "sanchalak": user.full_name,
+                "children": m_stat.get("children", 0),
+                "present": m_stat.get("present", 0),
+                "slot_present": m_stat.get("slot_present", 0),
+                "sessions": m_stat.get("sessions", 0),
+                "avg_present": m_stat.get("avg_present", 0.0),
+                "rate": m_stat.get("rate", 0.0),
+            }
+        )
+
+    return {
+        "year_val": year_val,
+        "month_val": month_val,
+        "week_val": week_val,
+        "report_type": report_type,
+        "bm_ids": bm_ids,
+        "metrics": metrics,
+        "week_attendees": week_attendees,
+        "mandal": mandal,
+        "breakdown_rows": breakdown_rows,
+    }
+
+
+@router.get("/reports")
+def reports(
+    request: Request,
+    user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
+    type: str | None = None,
+    year: str | None = None,
+    month: str | None = None,
+    week: str | None = None,
+):
+    data = _collect_sanchalak_report_data(request, user, db, type, year, month, week)
+    metrics = data["metrics"]
+
     return templates.TemplateResponse(
         "sanchalak/reports.html",
         _ctx(
             request,
             user,
             active="reports",
-            year=year_val,
-            month=month_val,
-            week_filter=week_val,
-            report_type=report_type,
-            month_label=f"{gujarati_month(month_val)} {year_val}",
-            total=total,
-            total_present_sum=total_present_sum,
-            total_absent_sum=total_absent_sum,
-            active_sessions=active_sessions,
+            year=data["year_val"],
+            month=data["month_val"],
+            week_filter=data["week_val"],
+            report_type=data["report_type"],
+            month_label=f"{gujarati_month(data['month_val'])} {data['year_val']}",
+            total=metrics["total_children"],
+            total_present_sum=metrics["present"],
+            total_absent_sum=metrics["absent"],
+            active_sessions=metrics["active_sessions"],
             unique_present=metrics["unique_present"],
-            avg=avg,
-            week_rows=week_rows,
-            week_attendees=week_attendees,
+            avg=metrics["rate"],
+            week_rows=metrics["week_rows"],
+            week_attendees=data["week_attendees"],
         ),
     )
+
+
+@router.get("/reports/export.xlsx")
+def reports_export_xlsx(
+    request: Request,
+    user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
+    type: str | None = None,
+    year: str | None = None,
+    month: str | None = None,
+    week: str | None = None,
+):
+    data = _collect_sanchalak_report_data(request, user, db, type, year, month, week)
+    mandal = data["mandal"]
+    scope = f"{mandal.branch.name if mandal and mandal.branch else 'Branch'} — {mandal.name}" if mandal else "Bal Mandal"
+    xlsx_bytes = build_attendance_report_xlsx(
+        db,
+        scope_label=scope,
+        scoped_mandal_ids=data["bm_ids"],
+        year_val=data["year_val"],
+        month_val=data["month_val"],
+        week_val=data["week_val"],
+        metrics=data["metrics"],
+        breakdown_rows=data["breakdown_rows"],
+        week_attendees=data["week_attendees"] or None,
+    )
+    fname = f"attendance_report_{gujarati_month(data['month_val'])}_{data['year_val']}.xlsx"
+    return xlsx_download_response(xlsx_bytes, fname)
 
 
 @router.get("/reports/summary")
@@ -1083,6 +1154,29 @@ def reports_summary(
             **summary,
         ),
     )
+
+
+@router.get("/reports/summary/export.xlsx")
+def reports_summary_export_xlsx(
+    request: Request,
+    user: User = Depends(role_required("sanchalak")),
+    db: Session = Depends(get_db),
+    months: str | None = None,
+    q: str | None = None,
+):
+    m_count = max(1, min(safe_int(months) or 3, 24))
+    bm_ids = [user.bal_mandal_id] if user.bal_mandal_id else []
+    summary = compute_multi_month_summary(db, bm_ids, months=m_count, search_q=q or "")
+    mandal = db.get(BalMandal, user.bal_mandal_id) if user.bal_mandal_id else None
+    scope = f"{mandal.branch.name if mandal and mandal.branch else 'Branch'} — {mandal.name}" if mandal else "Bal Mandal"
+    xlsx_bytes = build_multi_month_report_xlsx(
+        db,
+        scope_label=scope,
+        scoped_mandal_ids=bm_ids,
+        summary=summary,
+        search_q=q or "",
+    )
+    return xlsx_download_response(xlsx_bytes, f"attendance_summary_{m_count}_months.xlsx")
 
 
 @router.get("/attendance-report")

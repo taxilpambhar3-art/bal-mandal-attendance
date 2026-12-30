@@ -20,9 +20,9 @@
     <a href="{{ back_url }}" class="btn btn-outline-secondary btn-sm fw-semibold shadow-sm">
       <i class="bi bi-arrow-left me-1"></i>Standard Reports
     </a>
-    <button type="button" class="btn btn-sm btn-outline-success shadow-sm" onclick="exportSummaryCSV()">
+    <a href="{{ base_url }}/export.xlsx?months={{ months }}{% if selected_branch %}&branch_id={{ selected_branch }}{% endif %}{% if selected_mandal %}&mandal_id={{ selected_mandal }}{% endif %}{% if search_q %}&q={{ search_q|urlencode }}{% endif %}" class="btn btn-sm btn-outline-success shadow-sm" data-no-loader>
       <i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel Export
-    </button>
+    </a>
     <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" onclick="balMandalPrint()">
       <i class="bi bi-printer me-1"></i>Print
     </button>
@@ -202,9 +202,4 @@
   </div>
 </div>
 
-<script>
-function exportSummaryCSV() {
-  balMandalExportCSV('#multiMonthTable', 'attendance_summary_{{ months }}_months.csv', false);
-}
-</script>
 {% endblock %}
