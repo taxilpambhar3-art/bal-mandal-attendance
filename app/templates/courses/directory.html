@@ -303,7 +303,7 @@
               <label class="form-label fw-bold small text-secondary">Course / Material Title <span class="text-danger">*</span></label>
               <input type="text" name="title" class="form-control" placeholder="e.g. Week 1 Shikshapatri Shloka Guide, Annual Exam Syllabus" required>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-6">
               <label class="form-label fw-bold small text-secondary">Category</label>
               <select name="category" class="form-select">
                 {% for cat in categories %}
@@ -311,19 +311,11 @@
                 {% endfor %}
               </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-6">
               <label class="form-label fw-bold small text-secondary">Target Grade / Audience</label>
               <select name="target_grade" class="form-select">
                 {% for g in grades %}
                 <option value="{{ g }}">{{ g }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-bold small text-secondary">Material Type</label>
-              <select name="material_type" class="form-select">
-                {% for t_val, t_label in material_types %}
-                <option value="{{ t_val }}">{{ t_label }}</option>
                 {% endfor %}
               </select>
             </div>
@@ -372,7 +364,7 @@
               <label class="form-label fw-bold small text-secondary">Title <span class="text-danger">*</span></label>
               <input type="text" name="title" id="editCourseTitle" class="form-control" required>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-6">
               <label class="form-label fw-bold small text-secondary">Category</label>
               <select name="category" id="editCourseCategory" class="form-select">
                 {% for cat in categories %}
@@ -380,19 +372,11 @@
                 {% endfor %}
               </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-6">
               <label class="form-label fw-bold small text-secondary">Target Grade</label>
               <select name="target_grade" id="editCourseGrade" class="form-select">
                 {% for g in grades %}
                 <option value="{{ g }}">{{ g }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-bold small text-secondary">Material Type</label>
-              <select name="material_type" id="editCourseType" class="form-select">
-                {% for t_val, t_label in material_types %}
-                <option value="{{ t_val }}">{{ t_label }}</option>
                 {% endfor %}
               </select>
             </div>
@@ -479,7 +463,6 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('editCourseTitle').value = d.title || '';
       document.getElementById('editCourseCategory').value = d.category || 'General';
       document.getElementById('editCourseGrade').value = d.grade || 'All Grades';
-      document.getElementById('editCourseType').value = d.type || 'document';
       document.getElementById('editCourseUrl').value = d.url || '';
       document.getElementById('editCourseDesc').value = d.desc || '';
       bootstrap.Modal.getOrCreateInstance(document.getElementById('editCourseModal')).show();

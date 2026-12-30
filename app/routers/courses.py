@@ -290,7 +290,7 @@ def super_admin_course_add(
     title: str = Form(...),
     category: str = Form("General"),
     target_grade: str = Form("All Grades"),
-    material_type: str = Form("document"),
+    material_type: str = Form(""),
     description: str = Form(""),
     external_url: str = Form(""),
     material_file: UploadFile | None = File(None),
@@ -351,7 +351,7 @@ def super_admin_course_edit(
     title: str = Form(...),
     category: str = Form("General"),
     target_grade: str = Form("All Grades"),
-    material_type: str = Form("document"),
+    material_type: str = Form(""),
     description: str = Form(""),
     external_url: str = Form(""),
     material_file: UploadFile | None = File(None),
@@ -379,10 +379,15 @@ def super_admin_course_edit(
             saved = _save_course_upload(db, material_file)
             if saved:
                 item.file_name, item.original_filename, item.original_size, item.file_size, item.is_compressed, ctype = saved
-                final_type = _infer_material_type(item.original_filename, ctype, final_type)
+                final_type = _infer_material_type(item.original_filename, ctype, "document")
                 _delete_course_file(db, old_file)
         except ValueError:
             return RedirectResponse("/super-admin/courses?error=file_too_large", status_code=303)
+    elif not item.file_name:
+        if clean_url:
+            final_type = "link"
+        elif item.description:
+            final_type = "notes"
     item.material_type = final_type
 
     db.commit()
