@@ -32,7 +32,14 @@ from ..settings_utils import (
     record_manual_attendance,
 )
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
-from ..child_utils import STANDARDS, parse_dob_strict, promote_standard, validate_child_form_data
+from ..child_utils import (
+    STANDARDS,
+    apply_child_filters,
+    build_child_filter_options,
+    parse_dob_strict,
+    promote_standard,
+    validate_child_form_data,
+)
 
 router = APIRouter(prefix="/branch-admin", tags=["branch-admin"])
 templates: Jinja2Templates | None = None
@@ -444,6 +451,19 @@ def children_list(
     db: Session = Depends(get_db),
     mandal_id: str | None = None,
     q: str | None = None,
+    gender: str | None = None,
+    standard: str | None = None,
+    position: str | None = None,
+    mobile: str | None = None,
+    age_min: str | None = None,
+    age_max: str | None = None,
+    face_status: str | None = None,
+    attendance_status: str | None = None,
+    uses_bus: str | None = None,
+    zone: str | None = None,
+    leader: str | None = None,
+    address: str | None = None,
+    guardian: str | None = None,
 ):
     m_id = safe_int(mandal_id)
     mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id).all()
@@ -456,10 +476,25 @@ def children_list(
     )
     if m_id and m_id in bm_ids:
         query = query.filter(Child.bal_mandal_id == m_id)
-    if q and q.strip():
-        term = f"%{q.strip()}%"
-        query = query.filter((Child.name.ilike(term)) | (Child.child_code.ilike(term)))
+    query = apply_child_filters(
+        query,
+        db,
+        q=q,
+        gender=gender,
+        standard=standard,
+        position=position,
+        mobile=mobile,
+        age_min=age_min,
+        age_max=age_max,
+        face_status=face_status,
+        uses_bus=uses_bus,
+        zone=zone,
+        leader=leader,
+        address=address,
+        guardian=guardian,
+    )
     children = query.order_by(Child.name).all()
+    filter_options = build_child_filter_options(db, mandal_ids=bm_ids, branch_id=user.branch_id)
 
     week = current_week_info()
     rows = []
@@ -474,6 +509,10 @@ def children_list(
             .scalar()
             or 0
         )
+        if attendance_status == "present" and pres_count <= 0:
+            continue
+        if attendance_status == "zero" and pres_count > 0:
+            continue
         sanch = db.query(User).filter(User.bal_mandal_id == c.bal_mandal_id, User.role == "sanchalak").first()
         rows.append({
             "child": c,
@@ -482,6 +521,22 @@ def children_list(
             "pres_count": pres_count,
             "rate": min(round((pres_count / max(week["week_number"], 1)) * 100), 100),
         })
+
+    filter_vals = {
+        "gender": (gender or "").strip(),
+        "standard": (standard or "").strip(),
+        "position": (position or "").strip(),
+        "mobile": (mobile or "").strip(),
+        "age_min": (age_min or "").strip(),
+        "age_max": (age_max or "").strip(),
+        "face_status": (face_status or "").strip(),
+        "attendance_status": (attendance_status or "").strip(),
+        "uses_bus": (uses_bus or "").strip(),
+        "zone": (zone or "").strip(),
+        "leader": (leader or "").strip(),
+        "address": (address or "").strip(),
+        "guardian": (guardian or "").strip(),
+    }
 
     return templates.TemplateResponse(
         "branch_admin/children.html",
@@ -492,7 +547,11 @@ def children_list(
             rows=rows,
             mandals=mandals,
             selected_mandal=m_id,
+            selected_branch=None,
+            selected_status="",
             search_query=q or "",
+            filter_vals=filter_vals,
+            filter_options=filter_options,
         ),
     )
 

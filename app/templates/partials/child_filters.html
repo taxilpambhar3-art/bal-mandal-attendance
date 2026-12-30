@@ -1,0 +1,197 @@
+{# Reusable All-Field Child Directory Filter Panel #}
+{% set adv_active_count = [
+  filter_vals.gender,
+  filter_vals.standard,
+  filter_vals.position,
+  filter_vals.mobile,
+  filter_vals.age_min,
+  filter_vals.age_max,
+  filter_vals.face_status,
+  filter_vals.attendance_status,
+  filter_vals.uses_bus,
+  filter_vals.zone,
+  filter_vals.leader,
+  filter_vals.guardian,
+  filter_vals.address
+] | select | list | length %}
+{% set any_filter_active = (
+  search_query or selected_branch or selected_mandal or selected_status or adv_active_count > 0
+) %}
+
+<div class="panel py-3 mb-4">
+  <form method="get" action="{{ filter_action }}" id="childrenFilterForm">
+    <!-- Primary Filter Row -->
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-3">
+        <label class="form-label small fw-bold text-secondary mb-1">Search (Name, Code, Mobile, Address):</label>
+        <div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="text" name="q" class="form-control" placeholder="Name / CH-XXXXX / Mobile..." value="{{ search_query }}">
+        </div>
+      </div>
+
+      {% if show_status_filter %}
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-bold text-secondary mb-1">Status:</label>
+        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+          <option value="archived" {% if selected_status == 'archived' %}selected{% endif %}>Archived</option>
+        </select>
+      </div>
+      {% endif %}
+
+      {% if show_branch_filter %}
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-bold text-secondary mb-1">Branch Filter:</label>
+        <select name="branch_id" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">All Branches</option>
+          {% for b in branches %}
+          <option value="{{ b.id }}" {% if selected_branch == b.id %}selected{% endif %}>{{ b.name }} ({{ b.city }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      <div class="col-12 col-md-2">
+        <label class="form-label small fw-bold text-secondary mb-1">Bal Mandal Filter:</label>
+        <select name="mandal_id" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">All Bal Mandals</option>
+          {% for m in mandals %}
+          <option value="{{ m.id }}" {% if selected_mandal == m.id %}selected{% endif %}>{{ m.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-md d-flex flex-wrap gap-2 justify-content-md-end">
+        <button type="button"
+                class="btn btn-outline-secondary btn-sm fw-semibold"
+                data-bs-toggle="collapse"
+                data-bs-target="#advancedChildFilters"
+                aria-expanded="{{ 'true' if adv_active_count > 0 else 'false' }}"
+                aria-controls="advancedChildFilters">
+          <i class="bi bi-sliders me-1"></i>All Filters
+          {% if adv_active_count > 0 %}
+          <span class="badge bg-primary rounded-pill ms-1">{{ adv_active_count }}</span>
+          {% endif %}
+        </button>
+        <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
+          <i class="bi bi-funnel-fill me-1"></i>Filter
+        </button>
+        {% if any_filter_active %}
+        <a href="{{ filter_action }}" class="btn btn-outline-danger btn-sm fw-semibold" title="Clear All Filters">
+          <i class="bi bi-x-circle me-1"></i>Clear
+        </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Expandable All-Field Filters -->
+    <div class="collapse {% if adv_active_count > 0 %}show{% endif %} mt-3 pt-3 border-top" id="advancedChildFilters">
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Gender:</label>
+          <select name="gender" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Genders</option>
+            <option value="Male" {% if filter_vals.gender == 'Male' %}selected{% endif %}>Male</option>
+            <option value="Female" {% if filter_vals.gender == 'Female' %}selected{% endif %}>Female</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Grade (Standard):</label>
+          <select name="standard" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Grades</option>
+            {% for std in filter_options.standards %}
+            <option value="{{ std }}" {% if filter_vals.standard == std %}selected{% endif %}>{{ std }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Student Position:</label>
+          <select name="position" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Positions</option>
+            {% for pos in filter_options.positions %}
+            <option value="{{ pos }}" {% if filter_vals.position == pos %}selected{% endif %}>{{ pos }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Mobile Number:</label>
+          <input type="text" name="mobile" class="form-control form-control-sm" placeholder="e.g. 98765..." value="{{ filter_vals.mobile }}">
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Age Range:</label>
+          <div class="input-group input-group-sm">
+            <input type="number" name="age_min" min="1" max="30" class="form-control" placeholder="Min" value="{{ filter_vals.age_min }}">
+            <span class="input-group-text">–</span>
+            <input type="number" name="age_max" min="1" max="30" class="form-control" placeholder="Max" value="{{ filter_vals.age_max }}">
+          </div>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Face Status:</label>
+          <select name="face_status" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Face Statuses</option>
+            <option value="enrolled" {% if filter_vals.face_status == 'enrolled' %}selected{% endif %}>Enrolled</option>
+            <option value="pending" {% if filter_vals.face_status == 'pending' %}selected{% endif %}>No Photo</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Monthly Attendance:</label>
+          <select name="attendance_status" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Attendance</option>
+            <option value="present" {% if filter_vals.attendance_status == 'present' %}selected{% endif %}>Present (1+ sessions)</option>
+            <option value="zero" {% if filter_vals.attendance_status == 'zero' %}selected{% endif %}>0 Sessions</option>
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Bus / Transport:</label>
+          <select name="uses_bus" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Transport</option>
+            <option value="yes" {% if filter_vals.uses_bus == 'yes' %}selected{% endif %}>Bus Opted (Yes)</option>
+            <option value="no" {% if filter_vals.uses_bus == 'no' %}selected{% endif %}>No Bus (Self)</option>
+            {% for rt in filter_options.bus_routes %}
+            <option value="route:{{ rt }}" {% if filter_vals.uses_bus == ('route:' ~ rt) %}selected{% endif %}>Route: {{ rt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Zone:</label>
+          <select name="zone" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Zones</option>
+            {% for z in filter_options.zones %}
+            <option value="{{ z }}" {% if filter_vals.zone == z %}selected{% endif %}>{{ z }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Sanchalak / Head / Leader:</label>
+          <select name="leader" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Leaders</option>
+            {% for l in filter_options.leaders %}
+            <option value="{{ l }}" {% if filter_vals.leader == l %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Guardian Name:</label>
+          <input type="text" name="guardian" class="form-control form-control-sm" placeholder="Father / Guardian..." value="{{ filter_vals.guardian }}">
+        </div>
+
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label small fw-bold text-secondary mb-1">Address / Locality:</label>
+          <input type="text" name="address" class="form-control form-control-sm" placeholder="Area, society, road..." value="{{ filter_vals.address }}">
+        </div>
+      </div>
+    </div>
+  </form>
+</div>

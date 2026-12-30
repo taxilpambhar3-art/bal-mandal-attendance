@@ -245,3 +245,167 @@ def save_normalized_face_photo(data_url: str, prefix: str = "scan") -> str | Non
         print(f"Error saving normalized face photo: {e}")
         return None
 
+
+def _parse_optional_int(val: Optional[str]) -> Optional[int]:
+    if val is None:
+        return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        return int(s)
+    except ValueError:
+        return None
+
+
+def apply_child_filters(
+    query,
+    db,
+    *,
+    q: Optional[str] = None,
+    gender: Optional[str] = None,
+    standard: Optional[str] = None,
+    position: Optional[str] = None,
+    mobile: Optional[str] = None,
+    age_min: Optional[str] = None,
+    age_max: Optional[str] = None,
+    face_status: Optional[str] = None,
+    uses_bus: Optional[str] = None,
+    zone: Optional[str] = None,
+    leader: Optional[str] = None,
+    address: Optional[str] = None,
+    guardian: Optional[str] = None,
+):
+    """Apply comprehensive all-field filters onto a SQLAlchemy Child query."""
+    from sqlalchemy import or_
+    from .models import Child, User
+
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                Child.name.ilike(term),
+                Child.child_code.ilike(term),
+                Child.mobile_number.ilike(term),
+                Child.guardian_name.ilike(term),
+                Child.address.ilike(term),
+                Child.zone.ilike(term),
+                Child.leader_name.ilike(term),
+            )
+        )
+
+    if gender and gender.strip():
+        query = query.filter(Child.gender == gender.strip())
+
+    if standard and standard.strip():
+        query = query.filter(Child.standard == standard.strip())
+
+    if position and position.strip():
+        query = query.filter(Child.position == position.strip())
+
+    if mobile and mobile.strip():
+        query = query.filter(Child.mobile_number.ilike(f"%{mobile.strip()}%"))
+
+    min_age = _parse_optional_int(age_min)
+    max_age = _parse_optional_int(age_max)
+    if min_age is not None:
+        query = query.filter(Child.age >= min_age)
+    if max_age is not None:
+        query = query.filter(Child.age <= max_age)
+
+    if face_status == "enrolled":
+        query = query.filter(Child.face_photo.isnot(None), Child.face_photo != "")
+    elif face_status == "pending":
+        query = query.filter(or_(Child.face_photo.is_(None), Child.face_photo == ""))
+
+    if uses_bus and uses_bus.strip():
+        bus_val = uses_bus.strip()
+        if bus_val == "yes":
+            query = query.filter(Child.uses_bus.is_(True))
+        elif bus_val == "no":
+            query = query.filter(Child.uses_bus.is_(False))
+        elif bus_val.startswith("route:"):
+            route_name = bus_val[6:].strip()
+            if route_name:
+                query = query.filter(Child.uses_bus.is_(True), Child.bus_route == route_name)
+
+    if zone and zone.strip():
+        query = query.filter(Child.zone == zone.strip())
+
+    if leader and leader.strip():
+        leader_val = leader.strip()
+        sanchalak_mandal_ids = [
+            row[0]
+            for row in db.query(User.bal_mandal_id)
+            .filter(
+                User.role == "sanchalak",
+                User.full_name == leader_val,
+                User.bal_mandal_id.isnot(None),
+            )
+            .all()
+        ]
+        if sanchalak_mandal_ids:
+            query = query.filter(
+                or_(
+                    Child.leader_name == leader_val,
+                    Child.bal_mandal_id.in_(sanchalak_mandal_ids),
+                )
+            )
+        else:
+            query = query.filter(Child.leader_name == leader_val)
+
+    if address and address.strip():
+        query = query.filter(Child.address.ilike(f"%{address.strip()}%"))
+
+    if guardian and guardian.strip():
+        query = query.filter(Child.guardian_name.ilike(f"%{guardian.strip()}%"))
+
+    return query
+
+
+def build_child_filter_options(db, mandal_ids: Optional[list[int]] = None, branch_id: Optional[int] = None) -> dict:
+    """Collect distinct dropdown options for Child directory filters."""
+    from .models import BusRoute, Child, User
+
+    child_q = db.query(Child)
+    if mandal_ids is not None:
+        if mandal_ids:
+            child_q = child_q.filter(Child.bal_mandal_id.in_(mandal_ids))
+        else:
+            child_q = child_q.filter(False)
+
+    all_children = child_q.all()
+    db_standards = {c.standard.strip() for c in all_children if c.standard and c.standard.strip()}
+    standards = list(STANDARDS) + sorted(s for s in db_standards if s not in STANDARDS)
+
+    db_positions = {c.position.strip() for c in all_children if c.position and c.position.strip()}
+    positions = list(POSITIONS) + sorted(p for p in db_positions if p not in POSITIONS)
+
+    zones = sorted({c.zone.strip() for c in all_children if c.zone and c.zone.strip()})
+
+    bus_routes_set = {c.bus_route.strip() for c in all_children if c.bus_route and c.bus_route.strip()}
+    br_q = db.query(BusRoute).filter(BusRoute.is_active.is_(True))
+    if branch_id:
+        br_q = br_q.filter(BusRoute.branch_id == branch_id)
+    for br in br_q.all():
+        if br.name and br.name.strip():
+            bus_routes_set.add(br.name.strip())
+    bus_routes = sorted(bus_routes_set)
+
+    leaders_set = {c.leader_name.strip() for c in all_children if c.leader_name and c.leader_name.strip()}
+    user_q = db.query(User).filter(User.role.in_(["sanchalak", "branch_admin"]), User.is_active.is_(True))
+    if branch_id:
+        user_q = user_q.filter(User.branch_id == branch_id)
+    for u in user_q.all():
+        if u.full_name and u.full_name.strip():
+            leaders_set.add(u.full_name.strip())
+    leaders = sorted(leaders_set)
+
+    return {
+        "standards": standards,
+        "positions": positions,
+        "zones": zones,
+        "bus_routes": bus_routes,
+        "leaders": leaders,
+    }
+

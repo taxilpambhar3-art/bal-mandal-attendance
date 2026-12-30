@@ -21,15 +21,20 @@ from ..report_utils import (
 )
 from ..settings_utils import format_cooldown_label, get_scan_cooldown_minutes, set_scan_cooldown_minutes
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today
-from ..child_utils import STANDARDS, promote_standard, parse_dob_strict, validate_child_form_data
+from ..child_utils import (
+    STANDARDS,
+    apply_child_filters,
+    build_child_filter_options,
+    parse_dob_strict,
+    promote_standard,
+    save_normalized_face_photo,
+    validate_child_form_data,
+)
 
 router = APIRouter(prefix="/super-admin", tags=["super-admin"])
 templates: Jinja2Templates | None = None
 
 CITIES = ["Ahmedabad", "Surat", "Vadodara", "Rajkot", "Bhavnagar"]
-
-
-from ..child_utils import parse_dob_strict, validate_child_form_data, STANDARDS, save_normalized_face_photo
 
 
 def _save_data_url(data_url: str, prefix: str = "scan") -> str | None:
@@ -126,6 +131,21 @@ def dashboard(
         )
     branch_rows.sort(key=lambda r: r["rate"], reverse=True)
 
+    top_mandals = []
+    for br in branch_rows:
+        b_obj = br["branch"]
+        for md in br["mandals_detail"]:
+            top_mandals.append({
+                **md,
+                "branch_id": b_obj.id,
+                "branch_name": b_obj.name,
+                "branch_city": b_obj.city,
+            })
+    top_mandals.sort(
+        key=lambda m: (m["rate"], m["present_count"], m["children_count"]),
+        reverse=True,
+    )
+
     week_stats = []
     for w in range(1, 6):
         p = count_distinct_present_children(db, week["year"], week["month"], w)
@@ -208,6 +228,7 @@ def dashboard(
             recent_scans=recent_scans,
             rate=rate,
             branch_rows=branch_rows,
+            top_mandals=top_mandals,
             week_stats=week_stats,
             upcoming_events=upcoming_events,
             featured_event=featured_event,
@@ -913,6 +934,19 @@ def children_list(
     mandal_id: str | None = None,
     status: str | None = None,
     q: str | None = None,
+    gender: str | None = None,
+    standard: str | None = None,
+    position: str | None = None,
+    mobile: str | None = None,
+    age_min: str | None = None,
+    age_max: str | None = None,
+    face_status: str | None = None,
+    attendance_status: str | None = None,
+    uses_bus: str | None = None,
+    zone: str | None = None,
+    leader: str | None = None,
+    address: str | None = None,
+    guardian: str | None = None,
 ):
     b_id = safe_int(branch_id)
     m_id = safe_int(mandal_id)
@@ -930,9 +964,23 @@ def children_list(
         query = query.filter(BalMandal.branch_id == b_id)
     if m_id:
         query = query.filter(Child.bal_mandal_id == m_id)
-    if q and q.strip():
-        term = f"%{q.strip()}%"
-        query = query.filter((Child.name.ilike(term)) | (Child.child_code.ilike(term)))
+    query = apply_child_filters(
+        query,
+        db,
+        q=q,
+        gender=gender,
+        standard=standard,
+        position=position,
+        mobile=mobile,
+        age_min=age_min,
+        age_max=age_max,
+        face_status=face_status,
+        uses_bus=uses_bus,
+        zone=zone,
+        leader=leader,
+        address=address,
+        guardian=guardian,
+    )
     children = query.order_by(Child.is_active.desc(), Child.name).all()
 
     branches = db.query(Branch).order_by(Branch.name).all()
@@ -941,6 +989,7 @@ def children_list(
         if b_id
         else db.query(BalMandal).order_by(BalMandal.name).all()
     )
+    filter_options = build_child_filter_options(db, branch_id=b_id)
     week = current_week_info()
 
     rows = []
@@ -955,6 +1004,10 @@ def children_list(
             .scalar()
             or 0
         )
+        if attendance_status == "present" and pres_count <= 0:
+            continue
+        if attendance_status == "zero" and pres_count > 0:
+            continue
         rows.append({
             "child": c,
             "mandal": c.bal_mandal,
@@ -962,6 +1015,22 @@ def children_list(
             "pres_count": pres_count,
             "rate": min(round((pres_count / max(week["week_number"], 1)) * 100), 100),
         })
+
+    filter_vals = {
+        "gender": (gender or "").strip(),
+        "standard": (standard or "").strip(),
+        "position": (position or "").strip(),
+        "mobile": (mobile or "").strip(),
+        "age_min": (age_min or "").strip(),
+        "age_max": (age_max or "").strip(),
+        "face_status": (face_status or "").strip(),
+        "attendance_status": (attendance_status or "").strip(),
+        "uses_bus": (uses_bus or "").strip(),
+        "zone": (zone or "").strip(),
+        "leader": (leader or "").strip(),
+        "address": (address or "").strip(),
+        "guardian": (guardian or "").strip(),
+    }
 
     return templates.TemplateResponse(
         "super_admin/children.html",
@@ -976,6 +1045,8 @@ def children_list(
             selected_mandal=m_id,
             selected_status=status or "",
             search_query=q or "",
+            filter_vals=filter_vals,
+            filter_options=filter_options,
         ),
     )
 

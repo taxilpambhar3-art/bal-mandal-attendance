@@ -50,36 +50,10 @@
 {% include "partials/manual_attendance_alert.html" %}
 
 <!-- Filters Bar -->
-<div class="panel py-3 mb-4">
-  <form method="get" action="/branch-admin/children" class="row g-2 align-items-end">
-    <div class="col-md-5">
-      <label class="form-label small fw-bold text-secondary mb-1">Search by Name or Code:</label>
-      <div class="input-group input-group-sm">
-        <span class="input-group-text"><i class="bi bi-search"></i></span>
-        <input type="text" name="q" class="form-control" placeholder="Name / CH-XXXXX..." value="{{ search_query }}">
-      </div>
-    </div>
-    <div class="col-md-4">
-      <label class="form-label small fw-bold text-secondary mb-1">Bal Mandal Filter:</label>
-      <select name="mandal_id" class="form-select form-select-sm" onchange="this.form.submit()">
-        <option value="">All Bal Mandals</option>
-        {% for m in mandals %}
-        <option value="{{ m.id }}" {% if selected_mandal == m.id %}selected{% endif %}>{{ m.name }} ({{ m.weekday }})</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-3 d-flex gap-2">
-      <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-bold">
-        <i class="bi bi-funnel-fill me-1"></i>Search
-      </button>
-      {% if search_query or selected_mandal %}
-      <a href="/branch-admin/children" class="btn btn-outline-secondary btn-sm" title="Clear">
-        <i class="bi bi-x-circle"></i>
-      </a>
-      {% endif %}
-    </div>
-  </form>
-</div>
+{% set filter_action = "/branch-admin/children" %}
+{% set show_status_filter = false %}
+{% set show_branch_filter = false %}
+{% include "partials/child_filters.html" %}
 
 <!-- Children Directory Master Table -->
 <div class="panel p-0 overflow-hidden">

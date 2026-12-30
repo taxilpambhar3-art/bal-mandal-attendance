@@ -3,18 +3,7 @@
 {% block title %}Super Admin Dashboard — Bal Mandal{% endblock %}
 {% block sidenav %}{% include "super_admin/_nav.html" %}{% endblock %}
 {% block content %}
-<div class="hero-command-card d-flex justify-content-between align-items-center flex-wrap gap-3">
-  <div>
-    <div class="mb-1">
-      <span class="text-muted small fw-semibold">{{ week.week_label }} ({{ gujarati_month(week.month) }}) · {{ week.date.strftime('%d %B %Y') }}</span>
-    </div>
-    <h1 class="h5 fw-bold mb-1 text-dark">
-      Super Admin — Consolidated Dashboard
-    </h1>
-    <small class="text-muted">
-      Welcome, <b>{{ user.full_name }}</b> — statewide overview across all branches &amp; Bal Mandals
-    </small>
-  </div>
+<div class="hero-command-card d-flex justify-content-end align-items-center flex-wrap gap-2">
   <div class="d-flex gap-2 flex-wrap">
     <button type="button" class="btn btn-role-grad btn-sm px-3" data-bs-toggle="modal" data-bs-target="#addEventModal">
       <i class="bi bi-calendar-plus-fill me-1"></i>Add Event
@@ -310,7 +299,7 @@
   {% endif %}
 </div>
 
-<!-- Dual Data Explorer Cards (Structured Metric Format to prevent Button Soup) -->
+<!-- Dual Data Explorer Cards (No repeated KPI counts) -->
 <div class="row g-3 mb-4">
   <div class="col-md-6">
     <div class="p-3 bg-white border rounded-3 shadow-sm h-100" style="border-top: 3px solid #AC2B31 !important;">
@@ -318,31 +307,31 @@
         <h2 class="h6 mb-0 fw-bold text-dark">
           <i class="bi bi-building me-2 text-primary"></i>Branch Admin Data
         </h2>
-        <span class="badge badge-soft-primary" style="font-size: 12px;">{{ total_branches }} Branches · {{ total_bm }} Mandals</span>
+        <span class="badge badge-soft-primary" style="font-size: 12px;">{{ total_admins }} Admins</span>
       </div>
       <p class="small text-muted mb-3" style="font-size:12px;">
-        Statewide branches, Bal Mandals, admin contacts, and branch performance overview.
+        Quick access to branches, Bal Mandals, and Branch Admin assignments.
       </p>
       <div class="row g-2">
         <div class="col-4">
           <a href="/super-admin/branches" class="text-decoration-none d-block p-2 bg-light rounded-2 border text-center hover-card">
             <div class="text-primary fs-5 mb-1"><i class="bi bi-building"></i></div>
-            <div class="fw-bold text-dark fs-6">{{ total_branches }}</div>
-            <div class="text-muted small" style="font-size: 12px;">Branches</div>
+            <div class="fw-bold text-dark small">All Branches</div>
+            <div class="text-muted" style="font-size: 11.5px;">Directory</div>
           </a>
         </div>
         <div class="col-4">
           <a href="/super-admin/mandals" class="text-decoration-none d-block p-2 bg-light rounded-2 border text-center hover-card">
             <div class="text-primary fs-5 mb-1"><i class="bi bi-diagram-3"></i></div>
-            <div class="fw-bold text-dark fs-6">{{ total_bm }}</div>
-            <div class="text-muted small" style="font-size: 12px;">Mandals</div>
+            <div class="fw-bold text-dark small">Bal Mandals</div>
+            <div class="text-muted" style="font-size: 11.5px;">Schedules</div>
           </a>
         </div>
         <div class="col-4">
           <a href="/super-admin/users?role=branch_admin" class="text-decoration-none d-block p-2 bg-light rounded-2 border text-center hover-card">
             <div class="text-primary fs-5 mb-1"><i class="bi bi-person-badge"></i></div>
             <div class="fw-bold text-dark fs-6">{{ total_admins }}</div>
-            <div class="text-muted small" style="font-size: 12px;">Admins</div>
+            <div class="text-muted small" style="font-size: 11.5px;">Admins</div>
           </a>
         </div>
       </div>
@@ -354,31 +343,31 @@
         <h2 class="h6 mb-0 fw-bold text-dark">
           <i class="bi bi-person-hearts me-2 text-success"></i>Sanchalak Data
         </h2>
-        <span class="badge badge-soft-success" style="font-size: 12px;">{{ total_children }} Children · {{ total_sanchalaks }} Sanchalaks</span>
+        <span class="badge badge-soft-success" style="font-size: 12px;">{{ total_sanchalaks }} Sanchalaks</span>
       </div>
       <p class="small text-muted mb-3" style="font-size:12px;">
-        All registered children, guardian contacts, face photos, and real-time attendance scans.
+        Quick access to children directory, live scan logs, and Sanchalak coordinators.
       </p>
       <div class="row g-2">
         <div class="col-4">
           <a href="/super-admin/children" class="text-decoration-none d-block p-2 bg-light rounded-2 border text-center hover-card">
             <div class="text-primary fs-5 mb-1"><i class="bi bi-people"></i></div>
-            <div class="fw-bold text-dark fs-6">{{ total_children }}</div>
-            <div class="text-muted small" style="font-size: 12px;">Children</div>
+            <div class="fw-bold text-dark small">All Children</div>
+            <div class="text-muted" style="font-size: 11.5px;">Directory</div>
           </a>
         </div>
         <div class="col-4">
           <a href="/super-admin/attendance" class="text-decoration-none d-block p-2 bg-light rounded-2 border text-center hover-card">
             <div class="text-primary fs-5 mb-1"><i class="bi bi-camera-video"></i></div>
-            <div class="fw-bold text-dark fs-6">Live Logs</div>
-            <div class="text-muted small" style="font-size: 12px;">Scans</div>
+            <div class="fw-bold text-dark small">Live Logs</div>
+            <div class="text-muted" style="font-size: 11.5px;">Scans</div>
           </a>
         </div>
         <div class="col-4">
           <a href="/super-admin/users?role=sanchalak" class="text-decoration-none d-block p-2 bg-light rounded-2 border text-center hover-card">
             <div class="text-primary fs-5 mb-1"><i class="bi bi-person-check"></i></div>
             <div class="fw-bold text-dark fs-6">{{ total_sanchalaks }}</div>
-            <div class="text-muted small" style="font-size: 12px;">Sanchalaks</div>
+            <div class="text-muted small" style="font-size: 11.5px;">Sanchalaks</div>
           </a>
         </div>
       </div>
@@ -386,7 +375,7 @@
   </div>
 </div>
 
-<!-- Main Row: Trend Chart & Top Performers -->
+<!-- Main Row: Trend Chart & Top Performers (Branches + Bal Mandals) -->
 <div class="row g-3 mb-4">
   <div class="col-lg-7">
     <div class="panel h-100">
@@ -403,9 +392,9 @@
     </div>
   </div>
 
-  <!-- Top Performing Branches -->
-  <div class="col-lg-5">
-    <div class="panel h-100">
+  <!-- Top Performing Branches & Top Performing Bal Mandals -->
+  <div class="col-lg-5 d-flex flex-column gap-3">
+    <div class="panel">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="h6 mb-0 fw-bold text-dark"><i class="bi bi-trophy-fill text-warning me-2"></i>Top Performing Branches</h2>
         <span class="badge badge-soft-warning" style="font-size: 12px;">Ranked by %</span>
@@ -432,6 +421,39 @@
           </div>
         </div>
       </div>
+      {% else %}
+      <div class="text-center text-muted small py-3">No branches registered yet.</div>
+      {% endfor %}
+    </div>
+
+    <div class="panel">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0 fw-bold text-dark"><i class="bi bi-award-fill text-success me-2"></i>Top Performing Bal Mandals</h2>
+        <span class="badge badge-soft-success" style="font-size: 12px;">Ranked by %</span>
+      </div>
+      {% for m in top_mandals[:5] %}
+      <div class="d-flex align-items-center {% if not loop.last %}mb-2{% endif %} p-2 bg-light rounded-3 border">
+        <div class="me-2 rounded-circle bg-light border d-flex align-items-center justify-content-center fw-bold text-dark" style="width: 32px; height: 32px; font-size: 13px; flex:none;">
+          {{ loop.index }}
+        </div>
+        <div class="flex-grow-1 min-w-0">
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <a href="javascript:void(0)" onclick="openDossier('mandal', {{ m.id }})" class="fw-bold text-dark text-decoration-none dossier-link text-truncate" style="font-size: 13px;" title="View Bal Mandal Details">{{ m.name }}</a>
+            <small class="fw-bold text-success flex-shrink-0">{{ m.rate }}%</small>
+          </div>
+          <small class="text-muted d-block" style="font-size:12px;">
+            <i class="bi bi-building text-primary me-1"></i><b>{{ m.branch_name }}</b>{% if m.branch_city %} ({{ m.branch_city }}){% endif %} ·
+            Sanchalak: <b>{{ m.sanchalak_name }}</b> ·
+            <span class="text-success fw-semibold">{{ m.present_count }}/{{ m.children_count }} Present</span>
+          </small>
+          <div class="progress mt-1" style="height: 6px;">
+            <div class="progress-bar {% if loop.index==1 %}bg-success{% elif loop.index==2 %}bg-primary{% else %}bg-warning{% endif %}"
+                 style="width: {{ m.rate }}%;"></div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div class="text-center text-muted small py-3">No Bal Mandals registered yet.</div>
       {% endfor %}
     </div>
   </div>
@@ -566,95 +588,6 @@
   </div>
 </div>
 
-<!-- ========================================================================= -->
-<!-- Recent Live Attendance Scans Across all Sanchalaks -->
-<!-- ========================================================================= -->
-<div class="panel mt-4">
-  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-      <h2 class="h6 mb-0 fw-bold text-dark">
-        <i class="bi bi-camera-reels-fill text-primary me-2"></i>Recent Live Face Attendance Scans
-      </h2>
-      <small class="text-muted" style="font-size: 12px;">Live face camera snapshots and verification timestamps recorded by sanchalaks.</small>
-    </div>
-    <a href="/super-admin/attendance" class="btn btn-outline-primary btn-sm fw-semibold">
-      View All Scans <i class="bi bi-arrow-right ms-1"></i>
-    </a>
-  </div>
-
-  <div class="table-responsive">
-    <table class="table mock table-hover align-middle mb-0">
-      <thead>
-        <tr>
-          <th>Live Photo</th>
-          <th>Child Name</th>
-          <th>Branch</th>
-          <th>Bal Mandal</th>
-          <th>Date</th>
-          <th>Scan Time</th>
-          <th class="text-center" style="width: 160px;">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for a in recent_scans %}
-        <tr>
-          <td>
-            {% if a.scan_photo %}
-            <img src="/static/uploads/{{ a.scan_photo }}" class="rounded-3 shadow-sm" style="width:40px;height:40px;object-fit:cover;border:2px solid #10b981;" alt="Scan">
-            {% elif a.child and a.child.face_photo %}
-            <img src="/static/uploads/{{ a.child.face_photo }}" class="rounded-3 shadow-sm" style="width:40px;height:40px;object-fit:cover;border:2px solid #AC2B31;" alt="Enrolled">
-            {% else %}
-            <div class="rounded-3 bg-light text-secondary d-flex align-items-center justify-content-center border" style="width:40px;height:40px;">
-              <i class="bi bi-camera text-muted"></i>
-            </div>
-            {% endif %}
-          </td>
-          <td>
-            {% if a.child %}
-            <b class="text-dark">{{ a.child.name }}</b>
-            <small class="text-muted d-block" style="font-size:12px;">{{ a.child.child_code }}</small>
-            {% else %}
-            <span class="text-muted">Unknown</span>
-            {% endif %}
-          </td>
-          <td>
-            {% if a.bal_mandal and a.bal_mandal.branch %}
-            <span class="fw-semibold text-primary">{{ a.bal_mandal.branch.name }}</span>
-            <small class="text-muted d-block" style="font-size:12px;">{{ a.bal_mandal.branch.city }}</small>
-            {% else %}
-            <span class="text-muted">—</span>
-            {% endif %}
-          </td>
-          <td>
-            {% if a.bal_mandal %}
-            <span class="badge bg-light text-dark border" style="font-size: 12px;">
-              <i class="bi bi-diagram-3 text-primary me-1"></i>{{ a.bal_mandal.name }}
-            </span>
-            {% else %}
-            <span class="text-muted">—</span>
-            {% endif %}
-          </td>
-          <td><b>{{ a.attendance_date.strftime('%d-%m-%Y') }}</b></td>
-          <td>
-            <span class="text-muted" style="font-size: 12px;">{{ format_dt(a.scanned_at) }}</span>
-          </td>
-          <td class="text-center">
-            <span class="badge badge-soft-success px-2 py-1 fw-bold" style="font-size: 12px;">
-              <i class="bi bi-check-circle-fill me-1"></i>Verified Present
-            </span>
-          </td>
-        </tr>
-        {% else %}
-        <tr>
-          <td colspan="7" class="text-center text-muted py-4">
-            No live scans recorded yet.
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
 {% endblock %}
 
 {% block scripts %}
