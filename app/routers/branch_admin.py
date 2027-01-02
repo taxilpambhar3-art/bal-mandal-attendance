@@ -41,6 +41,7 @@ from ..child_utils import (
     STANDARDS,
     apply_child_filters,
     build_child_filter_options,
+    generate_next_child_code,
     parse_dob_strict,
     promote_standard,
     validate_child_form_data,
@@ -573,9 +574,10 @@ def child_add_form(
     mandals = db.query(BalMandal).filter(BalMandal.branch_id == user.branch_id, BalMandal.is_active.is_(True)).all()
     bus_routes = db.query(BusRoute).filter(BusRoute.branch_id == user.branch_id, BusRoute.is_active.is_(True)).order_by(BusRoute.name).all()
     leaders = db.query(User).filter(User.branch_id == user.branch_id, User.role.in_(["branch_admin", "sanchalak"]), User.is_active.is_(True)).order_by(User.full_name).all()
+    next_child_code = generate_next_child_code(db)
     return templates.TemplateResponse(
         "branch_admin/child_form.html",
-        _ctx(request, user, active="children", mandals=mandals, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders),
+        _ctx(request, user, active="children", mandals=mandals, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, next_child_code=next_child_code),
     )
 
 
@@ -589,7 +591,7 @@ def child_add_submit(
     surname: str = Form(""),
     name: str = Form(""),
     dob_str: str = Form(""),
-    child_code: str = Form(...),
+    child_code: str = Form(""),
     bal_mandal_id: str = Form(...),
     mobile_number: str = Form(...),
     gender: str = Form("Male"),
@@ -610,6 +612,9 @@ def child_add_submit(
     mandal = db.get(BalMandal, m_id) if m_id else None
     if not mandal or mandal.branch_id != user.branch_id:
         return RedirectResponse("/branch-admin/children", status_code=303)
+
+    next_child_code = generate_next_child_code(db)
+    child_code = (child_code or "").strip() or next_child_code
 
     form_data = {
         "first_name": first_name,
@@ -647,7 +652,7 @@ def child_add_submit(
     if not is_valid:
         return templates.TemplateResponse(
             "branch_admin/child_form.html",
-            _ctx(request, user, active="children", mandals=mandals, form_data=form_data, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=err),
+            _ctx(request, user, active="children", mandals=mandals, form_data=form_data, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, next_child_code=next_child_code, error_msg=err),
         )
 
     # 2. Check unique child code
@@ -655,7 +660,7 @@ def child_add_submit(
     if existing:
         return templates.TemplateResponse(
             "branch_admin/child_form.html",
-            _ctx(request, user, active="children", mandals=mandals, form_data=form_data, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=f"Child ID '{child_code}' is already registered. Please generate a unique ID."),
+            _ctx(request, user, active="children", mandals=mandals, form_data=form_data, selected_mandal_id=m_id, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, next_child_code=next_child_code, error_msg=f"Child ID '{child_code}' is already registered. Please generate a unique ID."),
         )
 
     fn = first_name.strip()

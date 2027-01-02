@@ -36,7 +36,7 @@ from ..settings_utils import (
     record_manual_attendance,
 )
 from ..weeks import current_week_info, format_dt, gujarati_month, ist_now, ist_today, week_number_for
-from ..child_utils import STANDARDS, parse_dob_strict, promote_standard, validate_child_form_data
+from ..child_utils import STANDARDS, generate_next_child_code, parse_dob_strict, promote_standard, validate_child_form_data
 
 router = APIRouter(prefix="/sanchalak", tags=["sanchalak"])
 templates: Jinja2Templates | None = None
@@ -723,9 +723,10 @@ def child_add_form(
     db: Session = Depends(get_db),
 ):
     bus_routes, leaders = _sanchalak_form_options(db, user)
+    next_child_code = generate_next_child_code(db)
     return templates.TemplateResponse(
         "sanchalak/child_form.html",
-        _ctx(request, user, active="children", child=None, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders),
+        _ctx(request, user, active="children", child=None, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, next_child_code=next_child_code),
     )
 
 
@@ -739,7 +740,7 @@ def child_add(
     surname: str = Form(""),
     name: str = Form(""),
     dob_str: str = Form(""),
-    child_code: str = Form(...),
+    child_code: str = Form(""),
     mobile_number: str = Form(...),
     gender: str = Form("Male"),
     position: str = Form("Student"),
@@ -753,6 +754,8 @@ def child_add(
     face_descriptor: str = Form(""),
 ):
     bus_routes, leaders = _sanchalak_form_options(db, user)
+    next_child_code = generate_next_child_code(db)
+    child_code = (child_code or "").strip() or next_child_code
     form_data = {
         "first_name": first_name,
         "father_name": father_name,
@@ -789,7 +792,7 @@ def child_add(
     if not is_valid:
         return templates.TemplateResponse(
             "sanchalak/child_form.html",
-            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=err),
+            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, next_child_code=next_child_code, error_msg=err),
         )
 
     # 2. Check unique child code
@@ -797,7 +800,7 @@ def child_add(
     if existing:
         return templates.TemplateResponse(
             "sanchalak/child_form.html",
-            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, error_msg=f"Child ID '{child_code}' is already registered. Please generate a unique ID."),
+            _ctx(request, user, active="children", child=None, form_data=form_data, standards=STANDARDS, bus_routes=bus_routes, leaders=leaders, next_child_code=next_child_code, error_msg=f"Child ID '{child_code}' is already registered. Please generate a unique ID."),
         )
 
     fn = first_name.strip()

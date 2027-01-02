@@ -28,6 +28,31 @@ STANDARDS = [
 ]
 
 POSITIONS = ["Student", "Monitor"]
+_G_CODE_RE = re.compile(r"^G\s*-\s*(\d+)$", re.IGNORECASE)
+
+
+def generate_next_child_code(db) -> str:
+    """Return the next sequential Child ID starting from G-0001 (G-0001, G-0002, ...)."""
+    from .models import Child
+
+    rows = db.query(Child.child_code).all()
+    existing_codes = {(r[0] or "").strip().upper() for r in rows if r[0]}
+    max_num = 0
+    for code in existing_codes:
+        m = _G_CODE_RE.match(code)
+        if m:
+            try:
+                num = int(m.group(1))
+                if num > max_num:
+                    max_num = num
+            except ValueError:
+                pass
+    next_num = max_num + 1
+    while True:
+        candidate = f"G-{next_num:04d}"
+        if candidate.upper() not in existing_codes:
+            return candidate
+        next_num += 1
 
 
 def parse_dob_strict(dob_str: Optional[str]) -> tuple[Optional[date], Optional[str], Optional[int]]:

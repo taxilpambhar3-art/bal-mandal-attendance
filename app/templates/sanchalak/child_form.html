@@ -136,7 +136,7 @@
               <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:11px;" onclick="genChildCode()">Auto</button>
               {% endif %}
             </div>
-            <input name="child_code" id="childCodeInput" class="form-control" required placeholder="e.g. CH-00140" value="{{ child.child_code if child else (form_data.child_code if form_data else 'CH-00' ~ (range(135, 999)|random)) }}" minlength="3" maxlength="40">
+            <input name="child_code" id="childCodeInput" class="form-control" required placeholder="e.g. G-0001" data-next-code="{{ next_child_code or 'G-0001' }}" value="{{ child.child_code if child else (form_data.child_code if form_data and form_data.child_code else (next_child_code or 'G-0001')) }}" minlength="3" maxlength="40">
             <div class="invalid-feedback">Child ID is required.</div>
           </div>
         </div>
@@ -609,8 +609,8 @@ retakeFaceBtn.addEventListener('click', () => {
 });
 
 function genChildCode() {
-  const rand = Math.floor(100 + Math.random() * 900);
-  document.getElementById('childCodeInput').value = 'CH-00' + rand;
+  const inp = document.getElementById('childCodeInput');
+  if (inp) inp.value = inp.dataset.nextCode || 'G-0001';
 }
 
 function formatAndCalculateDOB(input) {

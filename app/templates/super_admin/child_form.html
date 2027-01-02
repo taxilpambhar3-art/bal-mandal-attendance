@@ -135,7 +135,7 @@
 
           <div class="col-md-4">
             <label class="form-label small fw-bold text-secondary mb-1">Child ID / Code <span class="text-danger">*</span></label>
-            <input name="child_code" id="childCodeInput" class="form-control" required placeholder="e.g. CH-00140" value="{{ child.child_code if child else (form_data.child_code if form_data else '') }}" minlength="3" maxlength="40">
+            <input name="child_code" id="childCodeInput" class="form-control" required placeholder="e.g. G-0001" value="{{ child.child_code if child else (form_data.child_code if form_data else '') }}" minlength="3" maxlength="40">
             <div class="invalid-feedback">Child ID is required.</div>
           </div>
         </div>
