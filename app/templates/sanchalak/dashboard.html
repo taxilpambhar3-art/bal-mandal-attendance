@@ -374,7 +374,7 @@ document.addEventListener("DOMContentLoaded", function() {
               </div>
             </div>
 
-            <div class="col-md-6">
+            <div class="col-md-4">
               <label class="form-label fw-bold small text-secondary">Select Date <span class="text-danger">*</span></label>
               <div class="input-group">
                 <span class="input-group-text bg-light text-warning"><i class="bi bi-calendar-event"></i></span>
@@ -382,11 +382,19 @@ document.addEventListener("DOMContentLoaded", function() {
               </div>
             </div>
 
-            <div class="col-md-6">
-              <label class="form-label fw-bold small text-secondary">Select Time <span class="text-danger">*</span></label>
+            <div class="col-md-4">
+              <label class="form-label fw-bold small text-secondary">Event Start Time <span class="text-danger">*</span></label>
               <div class="input-group">
                 <span class="input-group-text bg-light text-warning"><i class="bi bi-clock"></i></span>
                 <input type="time" name="event_time" class="form-control" value="17:30" required onchange="syncEventTimeToAtt(this)">
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-bold small text-secondary">Event End Time <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text bg-light text-warning"><i class="bi bi-clock-history"></i></span>
+                <input type="time" name="event_end_time" class="form-control" value="19:30" required>
               </div>
             </div>
 

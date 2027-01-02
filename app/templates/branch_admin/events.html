@@ -79,7 +79,7 @@
                 <i class="bi bi-calendar-event text-danger me-1"></i>{{ evt.event_date.strftime('%d %b %Y') }}
               </div>
               {% if evt.event_time %}
-              <small class="text-muted"><i class="bi bi-clock text-warning me-1"></i>{{ evt.event_time }}</small>
+              <small class="text-muted"><i class="bi bi-clock text-warning me-1"></i>{{ evt.event_time }}{% if evt.event_end_time %} - {{ evt.event_end_time }}{% endif %}</small>
               {% endif %}
             </td>
             <td>
@@ -196,7 +196,7 @@
               </div>
             </div>
 
-            <div class="col-md-6">
+            <div class="col-md-4">
               <label class="form-label fw-bold small text-secondary">Select Date <span class="text-danger">*</span></label>
               <div class="input-group">
                 <span class="input-group-text bg-light text-success"><i class="bi bi-calendar-event"></i></span>
@@ -204,11 +204,19 @@
               </div>
             </div>
 
-            <div class="col-md-6">
-              <label class="form-label fw-bold small text-secondary">Select Time <span class="text-danger">*</span></label>
+            <div class="col-md-4">
+              <label class="form-label fw-bold small text-secondary">Event Start Time <span class="text-danger">*</span></label>
               <div class="input-group">
                 <span class="input-group-text bg-light text-success"><i class="bi bi-clock"></i></span>
                 <input type="time" name="event_time" class="form-control" value="17:30" required onchange="syncEventTimeToAtt(this)">
+              </div>
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label fw-bold small text-secondary">Event End Time <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text bg-light text-success"><i class="bi bi-clock-history"></i></span>
+                <input type="time" name="event_end_time" class="form-control" value="19:30" required>
               </div>
             </div>
 

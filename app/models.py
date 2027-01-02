@@ -143,6 +143,7 @@ class Event(Base):
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True, default="")
     event_date: Mapped[date] = mapped_column(Date, index=True)
     event_time: Mapped[Optional[str]] = mapped_column(String(30), nullable=True, default="")
+    event_end_time: Mapped[Optional[str]] = mapped_column(String(30), nullable=True, default="")
     attendance_start_time: Mapped[Optional[str]] = mapped_column(String(30), nullable=True, default="")
     attendance_end_time: Mapped[Optional[str]] = mapped_column(String(30), nullable=True, default="")
     event_type: Mapped[str] = mapped_column(String(50), default="Special Sabha")

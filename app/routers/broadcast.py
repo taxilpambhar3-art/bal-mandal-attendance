@@ -240,7 +240,7 @@ def _render_broadcast_page(request: Request, user: User, db: Session):
                 "id": e.id,
                 "title": e.title,
                 "date": e.event_date.strftime("%d %b %Y") if e.event_date else "",
-                "time": e.event_time or e.attendance_start_time or "",
+                "time": (f"{e.event_time} - {e.event_end_time}" if (e.event_time and e.event_end_time) else (e.event_time or e.attendance_start_time or "")),
                 "venue": e.location or "",
                 "notes": (e.description or "").strip(),
             }

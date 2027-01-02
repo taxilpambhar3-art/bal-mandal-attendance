@@ -26,7 +26,8 @@ def create_event_notification(db: Session, event: Event, creator: User, custom_m
     
     details_part = f"Date: {event.event_date.strftime('%d/%m/%Y')}"
     if event.event_time:
-        details_part += f" at {event.event_time}"
+        end_evt = f" - {event.event_end_time}" if getattr(event, "event_end_time", "") else ""
+        details_part += f" at {event.event_time}{end_evt}"
     if event.attendance_start_time:
         end_part = f" to {event.attendance_end_time}" if event.attendance_end_time else ""
         details_part += f" | Attendance: {event.attendance_start_time}{end_part}"
@@ -195,7 +196,7 @@ def list_notifications(
                 "id": n.event.id,
                 "title": n.event.title,
                 "event_date": n.event.event_date.strftime("%d/%m/%Y"),
-                "event_time": n.event.event_time or "",
+                "event_time": f"{n.event.event_time} - {n.event.event_end_time}" if (n.event.event_time and getattr(n.event, "event_end_time", "")) else (n.event.event_time or ""),
                 "attendance_start_time": n.event.attendance_start_time or "",
                 "attendance_end_time": n.event.attendance_end_time or "",
                 "location": n.event.location or "",

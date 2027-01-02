@@ -25,7 +25,7 @@
       </h5>
       <div class="small text-muted d-flex flex-wrap gap-3 align-items-center mt-1">
         <span><i class="bi bi-calendar-event text-danger me-1"></i><b>{{ event.event_date.strftime('%d %B %Y') }}</b></span>
-        {% if event.event_time %}<span><i class="bi bi-clock-fill text-warning me-1"></i>{{ event.event_time }}</span>{% endif %}
+        {% if event.event_time %}<span><i class="bi bi-clock-fill text-warning me-1"></i>{{ event.event_time }}{% if event.event_end_time %} - {{ event.event_end_time }}{% endif %}</span>{% endif %}
         {% if event.location %}<span><i class="bi bi-geo-alt-fill text-secondary me-1"></i>{{ event.location }}</span>{% endif %}
       </div>
     </div>

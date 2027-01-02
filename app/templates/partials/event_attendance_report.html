@@ -9,7 +9,7 @@
       </h5>
     </div>
     <small class="text-muted">
-      {{ scope_subtitle }} · Date: <b>{{ event.event_date.strftime('%d %B %Y') }}</b> · Time: <b>{{ event.event_time or 'Scheduled' }}</b>
+      {{ scope_subtitle }} · Date: <b>{{ event.event_date.strftime('%d %B %Y') }}</b> · Time: <b>{{ event.event_time or 'Scheduled' }}{% if event.event_time and event.event_end_time %} - {{ event.event_end_time }}{% endif %}</b>
     </small>
   </div>
   <div class="d-flex gap-2 align-items-center flex-wrap">
@@ -60,7 +60,7 @@
       <h5 class="fw-bold text-dark mb-1">{{ event.title }}</h5>
       <div class="small text-muted d-flex flex-wrap gap-3 align-items-center">
         <span><i class="bi bi-calendar-event text-danger me-1"></i>{{ event.event_date.strftime('%A, %d %B %Y') }}</span>
-        {% if event.event_time %}<span><i class="bi bi-clock-fill text-warning me-1"></i>{{ event.event_time }}</span>{% endif %}
+        {% if event.event_time %}<span><i class="bi bi-clock-fill text-warning me-1"></i>{{ event.event_time }}{% if event.event_end_time %} - {{ event.event_end_time }}{% endif %}</span>{% endif %}
         {% if event.location %}<span><i class="bi bi-geo-alt-fill text-secondary me-1"></i>{{ event.location }}</span>{% endif %}
       </div>
     </div>
